@@ -31,8 +31,11 @@ Pod::Spec.new do |s|
     # script sandbox would block.
     'ENABLE_USER_SCRIPT_SANDBOXING' => 'NO',
   }
-  # The app target does the final link, so it needs the library too.
+  # The app target does the final link, so it needs the library too. Its
+  # generated ExpoModulesProvider.swift imports RondheCore, whose Swift
+  # module depends on RondheFFI, so it needs the module map as well.
   s.user_target_xcconfig = {
+    'SWIFT_INCLUDE_PATHS' => "$(inherited) \"#{rust_dir}/rondhe-ffi/include\"",
     'LIBRARY_SEARCH_PATHS' => "$(inherited) \"#{lib_dir}\"",
     'OTHER_LDFLAGS' => '$(inherited) -lrondhe_ffi',
   }
