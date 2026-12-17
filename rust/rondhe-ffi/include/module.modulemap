@@ -1,0 +1,6 @@
+// Lets Swift `import RondheFFI`. Used by the RondheCore pod (through
+// SWIFT_INCLUDE_PATHS) and copied into RondheFFI.xcframework.
+module RondheFFI {
+  header "rondhe_ffi.h"
+  export *
+}

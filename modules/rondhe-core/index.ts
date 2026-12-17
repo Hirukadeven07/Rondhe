@@ -1,8 +1,8 @@
 import { requireOptionalNativeModule } from 'expo';
 
-// The native side of the Rust core (rust/rondhe-ffi). Kotlin calls it over
-// JNI. Not linked in Expo Go or on platforms without a native build yet, so
-// this is null there; use src/lib/core.ts, which falls back to TypeScript.
+// The native side of the Rust core (rust/rondhe-ffi): Kotlin calls it over
+// JNI, Swift through its C ABI. Not linked in Expo Go or on web, so this is
+// null there; use src/lib/core.ts, which falls back to TypeScript.
 export type RondheCoreNativeModule = {
   /** False when the native build did not include the Rust library. */
   isAvailable: boolean;

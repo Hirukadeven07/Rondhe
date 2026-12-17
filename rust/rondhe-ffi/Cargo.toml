@@ -14,4 +14,9 @@ crate-type = ["staticlib", "cdylib", "lib"]
 
 [dependencies]
 rondhe-core = { path = "../rondhe-core" }
+
+# JNI is for Android, plus desktop hosts so the JVM test can run there.
+# Left out of iOS builds, whose Xcode environment breaks the host-built
+# proc macros that jni depends on.
+[target.'cfg(not(target_os = "ios"))'.dependencies]
 jni = { version = "0.22", default-features = false }

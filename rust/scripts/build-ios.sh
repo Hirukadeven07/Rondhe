@@ -25,13 +25,7 @@ trap 'rm -rf "$work"' EXIT
 
 # Headers plus a module map, so Swift can import the C API as a module.
 mkdir -p "$work/include"
-cp rondhe-ffi/include/rondhe_ffi.h "$work/include/"
-cat > "$work/include/module.modulemap" <<'MAP'
-module RondheFFI {
-  header "rondhe_ffi.h"
-  export *
-}
-MAP
+cp rondhe-ffi/include/rondhe_ffi.h rondhe-ffi/include/module.modulemap "$work/include/"
 
 # One fat library for both simulator architectures.
 mkdir -p "$work/sim"

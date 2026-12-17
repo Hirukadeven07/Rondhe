@@ -56,3 +56,50 @@ jobs:
         run: |
           apk=android/app/build/outputs/apk/debug/app-debug.apk
           unzip -l "$apk" | grep 'lib/arm64-v8a/librondhe_ffi.so'
+
+  ios:
+    name: iOS app with the Rust core (simulator build)
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios-sim
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - run: npm ci
+      - name: Generate the native project and install pods
+        run: npx expo prebuild --platform ios
+      - name: Build for the simulator (arm64 only, for speed)
+        run: |
+          xcodebuild build \
+            -workspace ios/Rondhe.xcworkspace -scheme Rondhe \
+            -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO \
+            > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || status=$?
+          tail -n 200 "$RUNNER_TEMP/xcodebuild.log"
+          if [ "${status:-0}" -ne 0 ]; then
+            # Surface the errors as annotations, readable without the raw log:
+            # the output of the Rust script phase, then compiler/linker errors.
+            log="$RUNNER_TEMP/xcodebuild.log"
+            rust=$(awk '/PhaseScriptExecution .*Build\\ Rust\\ core/{on=1} on&&/^(PhaseScriptExecution|CompileSwift|Ld |\*\* BUILD)/&&!/Build\\ Rust\\ core/{on=0} on' "$log" \
+              | grep -v '^ *export ' | tail -n 60)
+            [ -n "$rust" ] && echo "::error title=Rust script phase::$(printf '%s\n' "$rust" | awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}')"
+            grep -E 'error: |Undefined symbol|ld: ' "$log" | grep -v 'dynamic_lookup is deprecated' | sort -u | head -n 8 \
+              | while IFS= read -r line; do echo "::error::${line:0:900}"; done
+            exit "$status"
+          fi
+      - name: Check the app links the Rust library
+        run: |
+          app=$(find "$RUNNER_TEMP/dd/Build/Products" -maxdepth 2 -name 'Rondhe.app' | head -1)
+          find "$app" -maxdepth 1 -type f \( -name 'Rondhe' -o -name '*.dylib' \) -exec nm {} + 2>/dev/null \
+            | grep -q '_rondhe_region_around'
+          echo "rondhe_region_around is linked into $app"
