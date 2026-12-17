@@ -1,15 +1,9 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import MapView, { Marker, type Region } from 'react-native-maps';
+import MapView, { Marker } from 'react-native-maps';
 import * as Location from 'expo-location';
 
-// Shown until we know where the user is, or if they decline location access.
-const FALLBACK_REGION: Region = {
-  latitude: 37.3349,
-  longitude: -122.009,
-  latitudeDelta: 0.05,
-  longitudeDelta: 0.05,
-};
+import { FALLBACK_REGION, regionAround, type Region } from '../lib/geo';
 
 type LocationState =
   | { status: 'loading' }
@@ -32,15 +26,7 @@ export default function MapScreen() {
 
       const position = await Location.getCurrentPositionAsync({});
       if (cancelled) return;
-      setLocation({
-        status: 'ready',
-        region: {
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-          latitudeDelta: 0.02,
-          longitudeDelta: 0.02,
-        },
-      });
+      setLocation({ status: 'ready', region: regionAround(position.coords) });
     })().catch(() => {
       if (!cancelled) setLocation({ status: 'denied' });
     });
