@@ -1,0 +1,59 @@
+{
+  "$comment": "Shared by the TypeScript tests (src/lib/__tests__) and the Rust tests (rust/). Both implementations must agree on every case.",
+  "cases": [
+    {
+      "name": "centres a region on the coordinate with the default delta",
+      "coordinate": { "latitude": 6.9271, "longitude": 79.8612 },
+      "delta": null,
+      "expected": { "latitude": 6.9271, "longitude": 79.8612, "latitudeDelta": 0.02, "longitudeDelta": 0.02 }
+    },
+    {
+      "name": "uses a custom delta",
+      "coordinate": { "latitude": 37.3349, "longitude": -122.009 },
+      "delta": 0.05,
+      "expected": { "latitude": 37.3349, "longitude": -122.009, "latitudeDelta": 0.05, "longitudeDelta": 0.05 }
+    },
+    {
+      "name": "clamps latitude above the north pole",
+      "coordinate": { "latitude": 91.5, "longitude": 0 },
+      "delta": null,
+      "expected": { "latitude": 90, "longitude": 0, "latitudeDelta": 0.02, "longitudeDelta": 0.02 }
+    },
+    {
+      "name": "clamps latitude below the south pole",
+      "coordinate": { "latitude": -120, "longitude": 10 },
+      "delta": null,
+      "expected": { "latitude": -90, "longitude": 10, "latitudeDelta": 0.02, "longitudeDelta": 0.02 }
+    },
+    {
+      "name": "wraps longitude past the antimeridian",
+      "coordinate": { "latitude": 0, "longitude": 190 },
+      "delta": null,
+      "expected": { "latitude": 0, "longitude": -170, "latitudeDelta": 0.02, "longitudeDelta": 0.02 }
+    },
+    {
+      "name": "wraps longitude far below -180",
+      "coordinate": { "latitude": 0, "longitude": -540 },
+      "delta": null,
+      "expected": { "latitude": 0, "longitude": -180, "latitudeDelta": 0.02, "longitudeDelta": 0.02 }
+    },
+    {
+      "name": "maps longitude 180 to -180",
+      "coordinate": { "latitude": 0, "longitude": 180 },
+      "delta": null,
+      "expected": { "latitude": 0, "longitude": -180, "latitudeDelta": 0.02, "longitudeDelta": 0.02 }
+    },
+    {
+      "name": "caps the delta at the whole globe",
+      "coordinate": { "latitude": 0, "longitude": 0 },
+      "delta": 400,
+      "expected": { "latitude": 0, "longitude": 0, "latitudeDelta": 180, "longitudeDelta": 360 }
+    }
+  ],
+  "errors": [
+    { "name": "rejects a NaN latitude", "coordinate": { "latitude": "NaN", "longitude": 0 }, "delta": null },
+    { "name": "rejects an infinite longitude", "coordinate": { "latitude": 0, "longitude": "Infinity" }, "delta": null },
+    { "name": "rejects a zero delta", "coordinate": { "latitude": 0, "longitude": 0 }, "delta": 0 },
+    { "name": "rejects a negative delta", "coordinate": { "latitude": 0, "longitude": 0 }, "delta": -1 }
+  ]
+}
