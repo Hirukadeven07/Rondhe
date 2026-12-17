@@ -1,0 +1,73 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.rondhecore'
+version = '0.1.0'
+
+// The Rust workspace at the repo root. librondhe_ffi.so is built from it on
+// every Android build (cargo skips the work when nothing changed), so no
+// binaries are committed. Needs rustup, the Android Rust targets and
+// cargo-ndk: see rust/scripts/build-android.sh.
+//
+// Without cargo-ndk (for example on a build server with no Rust toolchain)
+// the build goes on without the library and the app uses the TypeScript
+// implementation. Pass -Prondhe.requireRust=true to fail instead, as CI does.
+def rustDir = file("${projectDir}/../../../rust")
+def rustJniLibs = layout.buildDirectory.dir("rustJniLibs").get().asFile
+def rustAbis = (findProperty('reactNativeArchitectures') ?: 'armeabi-v7a,arm64-v8a,x86,x86_64')
+  .toString().split(',').collect { it.trim() }.findAll { !it.isEmpty() }
+
+android {
+  namespace 'expo.modules.rondhecore'
+  if (rootProject.ext.has('ndkVersion')) {
+    ndkVersion rootProject.ext.ndkVersion
+  }
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+  }
+  sourceSets {
+    main {
+      jniLibs.srcDir(rustJniLibs)
+    }
+  }
+}
+
+def buildRustFfi = tasks.register('buildRustFfi', Exec) {
+  description = 'Builds librondhe_ffi.so for each app ABI from rust/ with cargo-ndk.'
+  inputs.files(fileTree(rustDir) {
+    include '**/*.rs', '**/Cargo.toml', 'Cargo.lock', 'scripts/build-android.sh'
+    exclude 'target/**'
+  })
+  inputs.property('abis', rustAbis)
+  outputs.dir(rustJniLibs)
+
+  workingDir rustDir
+  commandLine(['bash', 'scripts/build-android.sh', rustJniLibs.absolutePath] + rustAbis)
+
+  // Gradle started from Android Studio may not have cargo on its PATH.
+  def cargoBin = "${System.getProperty('user.home')}/.cargo/bin"
+  def searchPath = "${cargoBin}${File.pathSeparator}${System.getenv('PATH')}"
+  def requireRust = findProperty('rondhe.requireRust')?.toString() == 'true'
+  onlyIf('cargo-ndk is installed') {
+    def found = searchPath.split(File.pathSeparator).any { new File(it, 'cargo-ndk').canExecute() }
+    if (!found) {
+      if (requireRust) {
+        throw new GradleException('rondhe.requireRust is set but cargo-ndk was not found. See rust/scripts/build-android.sh.')
+      }
+      logger.warn('warning: cargo-ndk not found, building without the Rust core; the app will use the TypeScript fallback.')
+    }
+    found
+  }
+
+  doFirst {
+    environment 'PATH', searchPath
+    if (!System.getenv('ANDROID_NDK_HOME')) {
+      environment 'ANDROID_NDK_HOME', android.ndkDirectory.absolutePath
+    }
+  }
+}
+
+preBuild.dependsOn(buildRustFfi)
