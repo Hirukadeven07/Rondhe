@@ -6,6 +6,7 @@ on:
     paths:
       - 'modules/**'
       - 'rust/**'
+      - 'scripts/**'
       - 'app.json'
       - 'app.config.ts'
       - 'package.json'
@@ -24,6 +25,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  eas-hook:
+    name: EAS hook installs Rust on a machine without it
+    runs-on: ubuntu-latest
+    # A plain Node image, like a build server: no Rust preinstalled.
+    container: node:22
+    steps:
+      - uses: actions/checkout@v4
+      - run: "! command -v cargo"
+      - run: npm run eas-build-pre-install
+        env:
+          EAS_BUILD_PLATFORM: android
+      - name: Check the toolchain the Android build needs
+        run: |
+          export PATH="$HOME/.cargo/bin:$PATH"
+          cargo ndk --version
+          rustup target list --installed | grep -x aarch64-linux-android
+
   android:
     name: Android app with the Rust core (debug APK)
     runs-on: ubuntu-latest

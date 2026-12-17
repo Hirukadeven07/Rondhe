@@ -28,7 +28,8 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test": "jest --passWithNoTests",
-    "check": "npm run lint && npm run typecheck && npm test"
+    "check": "npm run lint && npm run typecheck && npm test",
+    "eas-build-pre-install": "bash scripts/eas-build-pre-install.sh"
   },
   "private": true,
   "jest": {
