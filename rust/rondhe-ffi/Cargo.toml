@@ -1,0 +1,17 @@
+[package]
+name = "rondhe-ffi"
+version = "0.1.0"
+description = "C ABI and JNI bindings to rondhe-core for the iOS and Android apps"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+# staticlib: linked into the iOS app. cdylib: loaded by Android via JNI.
+# lib: lets the Rust tests call the exported functions directly.
+crate-type = ["staticlib", "cdylib", "lib"]
+
+[dependencies]
+rondhe-core = { path = "../rondhe-core" }
+jni = { version = "0.22", default-features = false }

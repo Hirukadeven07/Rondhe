@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["rondhe-core"]
+members = ["rondhe-core", "rondhe-ffi"]
 
 [workspace.package]
 edition = "2024"
