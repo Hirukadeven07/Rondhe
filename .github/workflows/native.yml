@@ -56,3 +56,39 @@ jobs:
         run: |
           apk=android/app/build/outputs/apk/debug/app-debug.apk
           unzip -l "$apk" | grep 'lib/arm64-v8a/librondhe_ffi.so'
+
+  ios:
+    name: iOS app with the Rust core (simulator build)
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios-sim
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - run: npm ci
+      - name: Generate the native project and install pods
+        run: npx expo prebuild --platform ios
+      - name: Build for the simulator (arm64 only, for speed)
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -workspace ios/Rondhe.xcworkspace -scheme Rondhe \
+            -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO \
+            | tail -n 200
+      - name: Check the app links the Rust library
+        run: |
+          app=$(find "$RUNNER_TEMP/dd/Build/Products" -maxdepth 2 -name 'Rondhe.app' | head -1)
+          find "$app" -maxdepth 1 -type f \( -name 'Rondhe' -o -name '*.dylib' \) -exec nm {} + 2>/dev/null \
+            | grep -q '_rondhe_region_around'
+          echo "rondhe_region_around is linked into $app"

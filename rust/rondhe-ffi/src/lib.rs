@@ -8,6 +8,7 @@
 //! Both share the status codes in [`Status`], so the native modules map
 //! errors the same way on each platform.
 
+#[cfg(not(target_os = "ios"))]
 pub mod android;
 pub mod c_abi;
 

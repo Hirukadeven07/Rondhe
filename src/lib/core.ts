@@ -1,8 +1,8 @@
 // The app's entry point to the core logic. Uses the Rust core through the
-// native module when it is linked (Android development and store builds),
-// and the TypeScript twin in ./geo otherwise (Expo Go, web, iOS until its
-// module lands). Both pass the same fixtures, so callers can't tell which
-// one ran, except through `backend`.
+// native module when it is linked and its library loaded (iOS and Android
+// development and store builds), and the TypeScript twin in ./geo otherwise
+// (Expo Go, web, an Android build made without Rust). Both pass the same
+// fixtures, so callers can't tell which one ran, except through `backend`.
 
 import RondheCore, { type RondheCoreNativeModule } from '../../modules/rondhe-core';
 import { DEFAULT_DELTA, regionAround as regionAroundTs, type Coordinate, type Region } from './geo';

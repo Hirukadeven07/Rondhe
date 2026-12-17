@@ -41,7 +41,9 @@ scripts/build-ios.sh <out>      # RondheFFI.xcframework (macOS + Xcode)
 
 `rondhe-core` is safe Rust only. `rondhe-ffi` is the native boundary: a C ABI for Swift (`include/rondhe_ffi.h`, hand-written and checked by the C test) and JNI entry points for Kotlin. Its status codes must stay in step across Rust, the header, and the native modules.
 
-The app reaches Rust through the local Expo module in `modules/rondhe-core` (autolinked from `modules/`). App code imports `src/lib/core.ts`, never the module directly: it uses Rust when the module is linked and falls back to the TypeScript twin in Expo Go. Android builds compile the Rust library from source through a Gradle task, so they need `rustup`, the Android Rust targets and `cargo-ndk` installed (see `rust/scripts/build-android.sh`).
+The app reaches Rust through the local Expo module in `modules/rondhe-core` (autolinked from `modules/`). App code imports `src/lib/core.ts`, never the module directly: it uses Rust when the module is linked and falls back to the TypeScript twin in Expo Go. Native builds compile the Rust library from source, so no binaries are committed:
+- **Android**: a Gradle task. Needs `rustup`, the Android Rust targets and `cargo-ndk` (see `rust/scripts/build-android.sh`). Without them the build carries on, and the app falls back to TypeScript.
+- **iOS**: a CocoaPods script phase. Needs `rustup` and the iOS Rust targets (see `rust/scripts/build-ios-xcode.sh`). Without them the build fails, because the library is linked statically.
 
 ## Navigation & Routing
 
