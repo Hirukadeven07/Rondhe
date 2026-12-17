@@ -1,0 +1,17 @@
+[workspace]
+resolver = "3"
+members = ["rondhe-core"]
+
+[workspace.package]
+edition = "2024"
+license = "UNLICENSED"
+publish = false
+rust-version = "1.85"
+
+[profile.release]
+# Small, fast native libraries for the mobile builds.
+lto = true
+codegen-units = 1
+opt-level = 3
+panic = "abort"
+strip = true
