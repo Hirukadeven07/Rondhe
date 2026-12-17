@@ -22,10 +22,14 @@ fi
 unset SDKROOT LIBRARY_PATH
 export IPHONEOS_DEPLOYMENT_TARGET=${IPHONEOS_DEPLOYMENT_TARGET:-16.4}
 
+# Xcode runs this with macOS's bash 3.2, where an empty array trips `set -u`,
+# so the profile flag is a plain string.
 profile=release
-[ "${CONFIGURATION:-Release}" = "Debug" ] && profile=debug
-profile_flag=()
-[ "$profile" = release ] && profile_flag=(--release)
+profile_flag=--release
+if [ "${CONFIGURATION:-Release}" = "Debug" ]; then
+  profile=debug
+  profile_flag=
+fi
 
 libs=()
 for arch in ${ARCHS:-arm64}; do
@@ -37,7 +41,8 @@ for arch in ${ARCHS:-arm64}; do
   esac
   # Static library only: the app links it, and skipping the cdylib keeps
   # cargo from running the linker inside Xcode's environment.
-  cargo rustc --locked -p rondhe-ffi --lib --crate-type staticlib --target "$target" "${profile_flag[@]}"
+  # shellcheck disable=SC2086 # empty for debug builds
+  cargo rustc --locked -p rondhe-ffi --lib --crate-type staticlib --target "$target" $profile_flag
   libs+=("target/$target/$profile/librondhe_ffi.a")
 done
 
