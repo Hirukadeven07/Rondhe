@@ -18,6 +18,8 @@ npx expo start              # start the dev server
 npx expo lint               # lint
 npx tsc --noEmit            # typecheck
 npx expo-doctor             # diagnose dependency and config issues
+npm test                    # unit tests (jest-expo)
+npm run check               # lint + typecheck + tests, the same as CI
 npx expo install --fix      # fix incompatible package versions
 ```
 
