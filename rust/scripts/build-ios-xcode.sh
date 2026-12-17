@@ -35,7 +35,9 @@ for arch in ${ARCHS:-arm64}; do
     iphonesimulator:x86_64) target=x86_64-apple-ios ;;
     *) echo "error: no Rust target for $PLATFORM_NAME $arch" >&2; exit 1 ;;
   esac
-  cargo build --locked -p rondhe-ffi --target "$target" "${profile_flag[@]}"
+  # Static library only: the app links it, and skipping the cdylib keeps
+  # cargo from running the linker inside Xcode's environment.
+  cargo rustc --locked -p rondhe-ffi --lib --crate-type staticlib --target "$target" "${profile_flag[@]}"
   libs+=("target/$target/$profile/librondhe_ffi.a")
 done
 
