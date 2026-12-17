@@ -34,7 +34,12 @@ cd rust
 cargo fmt --all            # format
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace     # unit tests + shared fixtures
+scripts/test-native-abi.sh # call the library from C and from Java (JNI)
+scripts/build-android.sh <out>  # librondhe_ffi.so per ABI (needs NDK + cargo-ndk)
+scripts/build-ios.sh <out>      # RondheFFI.xcframework (macOS + Xcode)
 ```
+
+`rondhe-core` is safe Rust only. `rondhe-ffi` is the native boundary: a C ABI for Swift (`include/rondhe_ffi.h`, hand-written and checked by the C test) and JNI entry points for Kotlin. Its status codes must stay in step across Rust, the header, and the native modules.
 
 ## Navigation & Routing
 
