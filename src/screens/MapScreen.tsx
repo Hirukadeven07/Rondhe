@@ -3,7 +3,8 @@ import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'r
 import MapView, { Marker } from 'react-native-maps';
 import * as Location from 'expo-location';
 
-import { FALLBACK_REGION, regionAround, type Region } from '../lib/geo';
+import { regionAround } from '../lib/core';
+import { FALLBACK_REGION, type Region } from '../lib/geo';
 
 type LocationState =
   | { status: 'loading' }

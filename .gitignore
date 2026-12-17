@@ -43,3 +43,5 @@ yarn-error.*
 
 # Rust
 /rust/target/
+/modules/*/android/build/
+/modules/*/android/.cxx/
