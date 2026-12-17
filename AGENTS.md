@@ -25,6 +25,17 @@ npx expo install --fix      # fix incompatible package versions
 
 Run lint and typecheck before declaring any task done.
 
+## Rust core
+
+Platform-independent logic lives in the Rust workspace in `rust/`. Each function there has a TypeScript twin in `src/lib/`, and both run the same cases from `fixtures/`. To change a behaviour, add the case to the fixture first, then change both implementations.
+
+```bash
+cd rust
+cargo fmt --all            # format
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace     # unit tests + shared fixtures
+```
+
 ## Navigation & Routing
 
 - Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.

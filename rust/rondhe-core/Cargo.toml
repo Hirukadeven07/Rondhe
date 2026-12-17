@@ -1,0 +1,13 @@
+[package]
+name = "rondhe-core"
+version = "0.1.0"
+description = "Platform-independent core logic for the Rondhe app"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+serde_json = "1"
