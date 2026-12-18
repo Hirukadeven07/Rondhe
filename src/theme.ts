@@ -1,4 +1,6 @@
-// Colours and type shared by every screen: paper, ink and one ballpoint blue.
+import { WORDMARK_INK } from '@/brand/wordmark';
+
+// Colours and type shared by every screen: paper, ink, Rondhe red and one ballpoint blue.
 // The paper is an icy blue, almost white: two sky blues mixed half and half, at 22% on white.
 
 export const colors = {
@@ -11,8 +13,11 @@ export const colors = {
   /** A toggle's track, a shade under the paper. */
   track: '#D9E6F1',
   line: '#24221F',
+  /** Rondhe red, the wordmark's ink: the route ahead, the walker, the destination. */
+  red: WORDMARK_INK,
+  /** Stops already passed. */
+  passed: '#A9B4BE',
   blue: '#2A3BD4',
-  blueSoft: 'rgba(42, 59, 212, 0.45)',
   night: '#121211',
   nightLine: '#3A3936',
   nightText: '#F4F2EA',
