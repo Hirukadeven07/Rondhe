@@ -16,7 +16,7 @@ import {
 import MapView, { Marker, Polyline } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import HandButton from '@/components/HandButton';
+import InkButton from '@/components/InkButton';
 import Icon from '@/components/Icon';
 import WanderToggle from '@/components/WanderToggle';
 import Wordmark from '@/components/Wordmark';
@@ -326,18 +326,19 @@ export default function PlanScreen() {
           )}
 
           {destination ? (
-            <HandButton
+            <InkButton
               label="start wandering"
               onPress={startWandering}
               dimmed={plan.status !== 'ready'}
-              seed={7}
-              icon={<Icon name="arrowUp" size={26} color={colors.blue} strokeWidth={2} />}
+              style={styles.mainButton}
+              icon={<Icon name="arrowUp" size={22} color={colors.paper} strokeWidth={2.2} />}
             />
           ) : (
-            <HandButton
+            <InkButton
               label="find the way"
               onPress={findTheWay}
-              icon={<Icon name="search" size={26} color={colors.blue} strokeWidth={2.1} />}
+              style={styles.mainButton}
+              icon={<Icon name="search" size={22} color={colors.paper} strokeWidth={2.2} />}
             />
           )}
         </View>
@@ -382,6 +383,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.5 },
   spacer: { flex: 1, pointerEvents: 'none' },
   bottom: { gap: 6, pointerEvents: 'box-none' },
+  mainButton: { marginHorizontal: 24 },
   recentre: { alignSelf: 'flex-end', marginRight: 24, marginBottom: 4, padding: 4 },
   status: { textAlign: 'center', fontSize: 16, color: colors.muted, paddingHorizontal: 32, marginTop: 6 },
   endDot: {
