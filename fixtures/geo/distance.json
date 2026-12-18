@@ -1,0 +1,16 @@
+{
+  "$comment": "Great-circle distance in metres (haversine, mean Earth radius 6371008.8 m). Shared by the TypeScript tests (src/lib/__tests__) and the Rust tests (rust/). Compare within 1e-6 m.",
+  "cases": [
+    { "name": "one degree of longitude on the equator", "from": { "latitude": 0, "longitude": 0 }, "to": { "latitude": 0, "longitude": 1 }, "expected": 111195.0802335329 },
+    { "name": "one degree of latitude", "from": { "latitude": 0, "longitude": 0 }, "to": { "latitude": 1, "longitude": 0 }, "expected": 111195.0802335329 },
+    { "name": "half way round the equator", "from": { "latitude": 0, "longitude": 0 }, "to": { "latitude": 0, "longitude": 180 }, "expected": 20015114.442035925 },
+    { "name": "the same point", "from": { "latitude": 6.9271, "longitude": 79.8612 }, "to": { "latitude": 6.9271, "longitude": 79.8612 }, "expected": 0 },
+    { "name": "across Colombo", "from": { "latitude": 6.9271, "longitude": 79.8612 }, "to": { "latitude": 6.9344, "longitude": 79.8428 }, "expected": 2187.239093653275 },
+    { "name": "London to New York", "from": { "latitude": 51.5007, "longitude": -0.1246 }, "to": { "latitude": 40.6892, "longitude": -74.0445 }, "expected": 5574848.157146156 },
+    { "name": "the short way over the antimeridian", "from": { "latitude": 10, "longitude": 179.9 }, "to": { "latitude": 10, "longitude": -179.9 }, "expected": 21901.155086876763 }
+  ],
+  "errors": [
+    { "name": "rejects a NaN latitude", "from": { "latitude": "NaN", "longitude": 0 }, "to": { "latitude": 0, "longitude": 0 } },
+    { "name": "rejects an infinite longitude", "from": { "latitude": 0, "longitude": 0 }, "to": { "latitude": 0, "longitude": "-Infinity" } }
+  ]
+}

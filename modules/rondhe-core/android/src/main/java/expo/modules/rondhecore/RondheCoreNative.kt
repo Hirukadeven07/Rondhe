@@ -10,6 +10,12 @@ object RondheCoreNative {
   const val STATUS_NON_FINITE_COORDINATE = 1
   const val STATUS_INVALID_DELTA = 2
   const val STATUS_INVALID_OUTPUT = 3
+  const val STATUS_INVALID_LEVEL = 4
+  const val STATUS_INVALID_WEIGHT = 5
+  const val STATUS_INVALID_INPUT = 6
+
+  /** Most stops planWander returns; the size its `out` array must have. */
+  const val MAX_WANDER_STOPS = 10
 
   /**
    * False when the APK was built without the Rust library (no Rust toolchain
@@ -26,4 +32,21 @@ object RondheCoreNative {
   /** Writes [latitude, longitude, latitudeDelta, longitudeDelta] into [out] and returns a status code. */
   @JvmStatic
   external fun regionAround(latitude: Double, longitude: Double, delta: Double, out: DoubleArray): Int
+
+  /**
+   * Plans the stops of a walk. [candidates] holds [latitude, longitude, weight]
+   * triples. Writes the chosen indices, in walking order, into [out] and their
+   * number into outLength[0], and returns a status code.
+   */
+  @JvmStatic
+  external fun planWander(
+    startLatitude: Double,
+    startLongitude: Double,
+    endLatitude: Double,
+    endLongitude: Double,
+    candidates: DoubleArray,
+    level: Double,
+    out: IntArray,
+    outLength: IntArray,
+  ): Int
 }

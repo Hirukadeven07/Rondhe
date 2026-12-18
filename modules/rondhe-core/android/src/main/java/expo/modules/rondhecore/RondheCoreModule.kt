@@ -11,6 +11,9 @@ class RondheStatusException(status: Int) :
       RondheCoreNative.STATUS_NON_FINITE_COORDINATE -> "Coordinate must be finite"
       RondheCoreNative.STATUS_INVALID_DELTA -> "Delta must be a positive number"
       RondheCoreNative.STATUS_INVALID_OUTPUT -> "Internal error: invalid output buffer"
+      RondheCoreNative.STATUS_INVALID_LEVEL -> "Level must be between 0 and 1"
+      RondheCoreNative.STATUS_INVALID_WEIGHT -> "Weight must be a positive number"
+      RondheCoreNative.STATUS_INVALID_INPUT -> "Candidates must be [latitude, longitude, weight] triples"
       else -> "Unknown status $status from the Rust core"
     }
   }
@@ -31,6 +34,20 @@ class RondheCoreModule : Module() {
         throw RondheStatusException(status)
       }
       out.toList()
+    }
+
+    // Synchronous: a few hundred distance checks at most.
+    Function("planWander") { startLatitude: Double, startLongitude: Double, endLatitude: Double, endLongitude: Double, candidates: List<Double>, level: Double ->
+      val out = IntArray(RondheCoreNative.MAX_WANDER_STOPS)
+      val outLength = IntArray(1)
+      val status = RondheCoreNative.planWander(
+        startLatitude, startLongitude, endLatitude, endLongitude,
+        candidates.toDoubleArray(), level, out, outLength,
+      )
+      if (status != RondheCoreNative.STATUS_OK) {
+        throw RondheStatusException(status)
+      }
+      out.take(outLength[0])
     }
   }
 }

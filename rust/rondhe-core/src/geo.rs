@@ -93,6 +93,34 @@ pub fn region_around(coordinate: Coordinate, delta: Option<f64>) -> Result<Regio
     })
 }
 
+/// Mean Earth radius in metres (IUGG).
+pub const EARTH_RADIUS_METERS: f64 = 6_371_008.8;
+
+impl Coordinate {
+    pub(crate) fn is_finite(self) -> bool {
+        self.latitude.is_finite() && self.longitude.is_finite()
+    }
+}
+
+/// Great-circle distance between two coordinates, in metres (haversine).
+pub fn distance_meters(a: Coordinate, b: Coordinate) -> Result<f64, GeoError> {
+    if !a.is_finite() || !b.is_finite() {
+        return Err(GeoError::NonFiniteCoordinate);
+    }
+    Ok(haversine(a, b))
+}
+
+/// [`distance_meters`] for coordinates already known to be finite.
+pub(crate) fn haversine(a: Coordinate, b: Coordinate) -> f64 {
+    let d_lat = (b.latitude - a.latitude).to_radians();
+    let d_lon = (b.longitude - a.longitude).to_radians();
+    let h = (d_lat / 2.0).sin().powi(2)
+        + a.latitude.to_radians().cos()
+            * b.latitude.to_radians().cos()
+            * (d_lon / 2.0).sin().powi(2);
+    2.0 * EARTH_RADIUS_METERS * h.sqrt().min(1.0).asin()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -72,6 +72,7 @@ jobs:
           for abi in arm64-v8a armeabi-v7a x86_64 x86; do
             so="$RUNNER_TEMP/jniLibs/$abi/librondhe_ffi.so"
             nm -D --defined-only "$so" | grep -q Java_expo_modules_rondhecore_RondheCoreNative_regionAround
+            nm -D --defined-only "$so" | grep -q Java_expo_modules_rondhecore_RondheCoreNative_planWander
             echo "$abi: $(du -h "$so" | cut -f1)"
           done
 

@@ -34,6 +34,34 @@ int main(void) {
   CHECK(rondhe_region_around(0, 0, 0, &out) == RONDHE_STATUS_INVALID_DELTA);
   CHECK(rondhe_region_around(0, 0, 0.02, NULL) == RONDHE_STATUS_INVALID_OUTPUT);
 
+  // Two candidates on a walk north; the second is too far off to visit.
+  const double candidates[] = {6.9048, 79.8552, 3.0, 6.905, 79.88, 5.0};
+  uint32_t stops[RONDHE_MAX_WANDER_STOPS];
+  size_t stop_count = 99;
+  CHECK(rondhe_plan_wander(6.9, 79.855, 6.91, 79.855, candidates, 2, 0.5, stops,
+                           RONDHE_MAX_WANDER_STOPS, &stop_count) == RONDHE_STATUS_OK);
+  CHECK(stop_count == 1 && stops[0] == 0);
+  CHECK(rondhe_plan_wander(6.9, 79.855, 6.91, 79.855, NULL, 0, 1.0, stops,
+                           RONDHE_MAX_WANDER_STOPS, &stop_count) == RONDHE_STATUS_OK);
+  CHECK(stop_count == 0);
+
+  stop_count = 99;
+  CHECK(rondhe_plan_wander(6.9, 79.855, 6.91, 79.855, candidates, 2, 0.5, stops,
+                           RONDHE_MAX_WANDER_STOPS - 1, &stop_count) == RONDHE_STATUS_INVALID_OUTPUT);
+  CHECK(stop_count == 99);
+  CHECK(rondhe_plan_wander(6.9, 79.855, 6.91, 79.855, candidates, 2, 0.5, stops,
+                           RONDHE_MAX_WANDER_STOPS, NULL) == RONDHE_STATUS_INVALID_OUTPUT);
+  CHECK(rondhe_plan_wander(6.9, 79.855, 6.91, 79.855, NULL, 2, 0.5, stops,
+                           RONDHE_MAX_WANDER_STOPS, &stop_count) == RONDHE_STATUS_INVALID_INPUT);
+  CHECK(rondhe_plan_wander(NAN, 79.855, 6.91, 79.855, candidates, 2, 0.5, stops,
+                           RONDHE_MAX_WANDER_STOPS, &stop_count) == RONDHE_STATUS_NON_FINITE_COORDINATE);
+  CHECK(rondhe_plan_wander(6.9, 79.855, 6.91, 79.855, candidates, 2, 1.5, stops,
+                           RONDHE_MAX_WANDER_STOPS, &stop_count) == RONDHE_STATUS_INVALID_LEVEL);
+  const double weightless[] = {6.905, 79.855, 0.0};
+  CHECK(rondhe_plan_wander(6.9, 79.855, 6.91, 79.855, weightless, 1, 0.5, stops,
+                           RONDHE_MAX_WANDER_STOPS, &stop_count) == RONDHE_STATUS_INVALID_WEIGHT);
+  CHECK(stop_count == 99);
+
   if (failures) {
     fprintf(stderr, "C ABI test: %d failure(s)\n", failures);
     return EXIT_FAILURE;

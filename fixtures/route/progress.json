@@ -1,0 +1,33 @@
+{
+  "$comment": "Cases for progressAlong (src/lib/route.ts) and route::progress_along (rust/rondhe-core/src/route.rs). Distances in metres, compared within 'tolerance'. The L line runs 111 m north from (0, 0), then 111 m east. The out-and-back line goes north and returns along the same street.",
+  "tolerance": 0.01,
+  "lines": {
+    "L": [
+      { "latitude": 0, "longitude": 0 },
+      { "latitude": 0.001, "longitude": 0 },
+      { "latitude": 0.001, "longitude": 0.001 }
+    ],
+    "outAndBack": [
+      { "latitude": 0, "longitude": 0 },
+      { "latitude": 0.001, "longitude": 0 },
+      { "latitude": 0.001, "longitude": 0.00001 },
+      { "latitude": 0, "longitude": 0.00001 }
+    ],
+    "single": [{ "latitude": 0, "longitude": 0 }]
+  },
+  "cases": [
+    { "name": "half way up the first leg, a metre off", "line": "L", "position": { "latitude": 0.0005, "longitude": 0.00001 }, "fromSegment": 0, "expected": { "distanceAlong": 55.59754011676646, "distanceFromRoute": 1.1119508022929894, "segment": 0 } },
+    { "name": "past the corner, off to the north", "line": "L", "position": { "latitude": 0.0012, "longitude": 0.0006 }, "fromSegment": 0, "expected": { "distanceAlong": 177.91212836349106, "distanceFromRoute": 22.23901604670657, "segment": 1 } },
+    { "name": "before the start clamps to the start", "line": "L", "position": { "latitude": -0.0002, "longitude": 0 }, "fromSegment": 0, "expected": { "distanceAlong": 0, "distanceFromRoute": 22.23901604670658, "segment": 0 } },
+    { "name": "beyond the end clamps to the end", "line": "L", "position": { "latitude": 0.001, "longitude": 0.0015 }, "fromSegment": 0, "expected": { "distanceAlong": 222.39016046706578, "distanceFromRoute": 55.59754011676646, "segment": 1 } },
+    { "name": "on the way out, the earlier pass wins", "line": "outAndBack", "position": { "latitude": 0.0003, "longitude": 0.000005 }, "fromSegment": 0, "expected": { "distanceAlong": 33.35852407005987, "distanceFromRoute": 0.5559754011464947, "segment": 0 } },
+    { "name": "on the way back, a segment hint keeps the walker there", "line": "outAndBack", "position": { "latitude": 0.0003, "longitude": 0.000005 }, "fromSegment": 2, "expected": { "distanceAlong": 190.14358719917192, "distanceFromRoute": 0.5559754011464947, "segment": 2 } },
+    { "name": "a one-point line measures to that point", "line": "single", "position": { "latitude": 0.001, "longitude": 0 }, "fromSegment": 0, "expected": { "distanceAlong": 0, "distanceFromRoute": 111.19508023353053, "segment": 0 } }
+  ],
+  "errors": [
+    { "name": "rejects an empty line", "line": [], "position": { "latitude": 0, "longitude": 0 }, "fromSegment": 0 },
+    { "name": "rejects a NaN position", "line": "L", "position": { "latitude": "NaN", "longitude": 0 }, "fromSegment": 0 },
+    { "name": "rejects a segment hint past the end", "line": "L", "position": { "latitude": 0, "longitude": 0 }, "fromSegment": 2 },
+    { "name": "rejects a negative segment hint", "line": "L", "position": { "latitude": 0, "longitude": 0 }, "fromSegment": -1 }
+  ]
+}

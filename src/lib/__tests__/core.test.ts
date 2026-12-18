@@ -31,6 +31,7 @@ const fakeNative: RondheCoreNativeModule = {
       throw new CodedError('ERR_RONDHE_STATUS_1', (error as Error).message);
     }
   },
+  planWander: () => [],
 };
 
 describe.each([
@@ -63,6 +64,9 @@ describe('a native module without its Rust library', () => {
       regionAround() {
         throw new Error('must not be called');
       },
+      planWander() {
+        throw new Error('must not be called');
+      },
     };
     const core = createCore(unloaded);
     expect(core.backend).toBe('typescript');
@@ -77,12 +81,13 @@ describe('native errors', () => {
       regionAround() {
         throw new Error('JNI exploded');
       },
+      planWander: () => [],
     };
     expect(() => createCore(broken).regionAround({ latitude: 0, longitude: 0 })).toThrow('JNI exploded');
   });
 
   test('rejects a malformed native result', () => {
-    const short: RondheCoreNativeModule = { isAvailable: true, regionAround: () => [1, 2] };
+    const short: RondheCoreNativeModule = { isAvailable: true, regionAround: () => [1, 2], planWander: () => [] };
     expect(() => createCore(short).regionAround({ latitude: 0, longitude: 0 })).toThrow(TypeError);
   });
 });

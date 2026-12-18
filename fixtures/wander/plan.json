@@ -1,0 +1,81 @@
+{
+  "$comment": "Cases for planWander (src/lib/wander.ts) and wander::plan (rust/rondhe-core/src/wander.rs). The walk runs 1112 m due north; 'expected' lists candidate indices in walking order. Candidate 1 is too far off for any level; 3 sits 15 m from 2, inside the minimum spacing; 5 is a big detour only the higher levels can afford.",
+  "start": { "latitude": 6.9, "longitude": 79.855 },
+  "end": { "latitude": 6.91, "longitude": 79.855 },
+  "candidates": [
+    { "latitude": 6.9048, "longitude": 79.8552, "weight": 3 },
+    { "latitude": 6.905, "longitude": 79.88, "weight": 5 },
+    { "latitude": 6.903, "longitude": 79.858, "weight": 2 },
+    { "latitude": 6.9031, "longitude": 79.8581, "weight": 1 },
+    { "latitude": 6.907, "longitude": 79.8515, "weight": 2 },
+    { "latitude": 6.905, "longitude": 79.863, "weight": 4 }
+  ],
+  "cases": [
+    { "name": "level 0 goes straight there", "level": 0, "expected": [] },
+    { "name": "level 0.1 allows one stop, the best one nearly on the way", "level": 0.1, "expected": [0] },
+    { "name": "level 0.3 adds the cheaper of the two equal-weight stops", "level": 0.3, "expected": [2, 0] },
+    { "name": "level 0.5 takes in everything near the way, skipping the crowded one", "level": 0.5, "expected": [2, 0, 4] },
+    { "name": "level 0.75 spends most of its budget on the big detour", "level": 0.75, "expected": [2, 5] },
+    { "name": "level 1 fits the big detour and two stops", "level": 1, "expected": [0, 2, 5] }
+  ],
+  "extra": [
+    {
+      "name": "no candidates means no stops",
+      "start": { "latitude": 6.9, "longitude": 79.855 },
+      "end": { "latitude": 6.91, "longitude": 79.855 },
+      "candidates": [],
+      "level": 1,
+      "expected": []
+    },
+    {
+      "name": "skips a stop at the start or the end",
+      "start": { "latitude": 6.9, "longitude": 79.855 },
+      "end": { "latitude": 6.91, "longitude": 79.855 },
+      "candidates": [
+        { "latitude": 6.9001, "longitude": 79.855, "weight": 5 },
+        { "latitude": 6.9099, "longitude": 79.855, "weight": 5 }
+      ],
+      "level": 1,
+      "expected": []
+    },
+    {
+      "name": "a short trip still gets a minimum detour",
+      "start": { "latitude": 6.9, "longitude": 79.855 },
+      "end": { "latitude": 6.9, "longitude": 79.855 },
+      "candidates": [
+        { "latitude": 6.902, "longitude": 79.855, "weight": 1 }
+      ],
+      "level": 0.5,
+      "expected": [0]
+    },
+    {
+      "name": "never takes more than ten stops, keeping those that bend the walk least",
+      "start": { "latitude": 6.9, "longitude": 79.855 },
+      "end": { "latitude": 6.92, "longitude": 79.855 },
+      "candidates": [
+        { "latitude": 6.901, "longitude": 79.8551, "weight": 1 },
+        { "latitude": 6.902, "longitude": 79.8551, "weight": 1 },
+        { "latitude": 6.903, "longitude": 79.8551, "weight": 1 },
+        { "latitude": 6.904, "longitude": 79.8551, "weight": 1 },
+        { "latitude": 6.905, "longitude": 79.8551, "weight": 1 },
+        { "latitude": 6.906, "longitude": 79.8551, "weight": 1 },
+        { "latitude": 6.907, "longitude": 79.8551, "weight": 1 },
+        { "latitude": 6.908, "longitude": 79.8551, "weight": 1 },
+        { "latitude": 6.909, "longitude": 79.8551, "weight": 1 },
+        { "latitude": 6.91, "longitude": 79.8551, "weight": 1 },
+        { "latitude": 6.911, "longitude": 79.8551, "weight": 1 },
+        { "latitude": 6.912, "longitude": 79.8551, "weight": 1 }
+      ],
+      "level": 1,
+      "expected": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    }
+  ],
+  "errors": [
+    { "name": "rejects a NaN start", "start": { "latitude": "NaN", "longitude": 79.855 }, "end": { "latitude": 6.91, "longitude": 79.855 }, "candidates": [], "level": 0.5 },
+    { "name": "rejects an infinite candidate", "start": { "latitude": 6.9, "longitude": 79.855 }, "end": { "latitude": 6.91, "longitude": 79.855 }, "candidates": [{ "latitude": 6.905, "longitude": "Infinity", "weight": 1 }], "level": 0.5 },
+    { "name": "rejects a level above 1", "start": { "latitude": 6.9, "longitude": 79.855 }, "end": { "latitude": 6.91, "longitude": 79.855 }, "candidates": [], "level": 1.5 },
+    { "name": "rejects a negative level", "start": { "latitude": 6.9, "longitude": 79.855 }, "end": { "latitude": 6.91, "longitude": 79.855 }, "candidates": [], "level": -0.1 },
+    { "name": "rejects a NaN level", "start": { "latitude": 6.9, "longitude": 79.855 }, "end": { "latitude": 6.91, "longitude": 79.855 }, "candidates": [], "level": "NaN" },
+    { "name": "rejects a zero weight", "start": { "latitude": 6.9, "longitude": 79.855 }, "end": { "latitude": 6.91, "longitude": 79.855 }, "candidates": [{ "latitude": 6.905, "longitude": 79.855, "weight": 0 }], "level": 0.5 }
+  ]
+}
