@@ -33,6 +33,7 @@ type Props = {
   label: string;
   onPress: () => void;
   icon?: ReactNode;
+  disabled?: boolean;
   /** Fades the button without disabling the press, e.g. while the walk is still being planned. */
   dimmed?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -44,7 +45,7 @@ type Props = {
  * ends; once it gets there (and the finger is up), the ink follows it out and the red leaves
  * through the ends.
  */
-export default function InkButton({ label, onPress, icon, dimmed, style, accessibilityHint }: Props) {
+export default function InkButton({ label, onPress, icon, disabled, dimmed, style, accessibilityHint }: Props) {
   const [size, setSize] = useState({ width: 0, height: HEIGHT });
   const [anim] = useState(() => ({
     scale: new Animated.Value(1),
@@ -120,10 +121,12 @@ export default function InkButton({ label, onPress, icon, dimmed, style, accessi
       onPressIn={onPressIn}
       onPressOut={onPressOut}
       onLayout={onLayout}
+      disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
-      style={[styles.button, dimmed && styles.dimmed, style]}
+      accessibilityState={{ disabled: !!disabled }}
+      style={[styles.button, (disabled || dimmed) && styles.dimmed, style]}
       hitSlop={6}
     >
       <Animated.View style={[styles.pill, { transform: [{ scale: anim.scale }] }]}>
@@ -151,8 +154,8 @@ export default function InkButton({ label, onPress, icon, dimmed, style, accessi
 }
 
 const styles = StyleSheet.create({
-  button: { marginHorizontal: 24, height: HEIGHT },
-  dimmed: { opacity: 0.45 },
+  button: { height: HEIGHT },
+  dimmed: { opacity: 0.4 },
   // The shadow sits outside the clip: a clipping view can cut its own shadow off on iOS.
   pill: { flex: 1, borderRadius: HEIGHT / 2, backgroundColor: colors.ink, boxShadow: '0px 6px 18px rgba(21, 20, 19, 0.22)' },
   clip: { flex: 1, borderRadius: HEIGHT / 2, overflow: 'hidden' },

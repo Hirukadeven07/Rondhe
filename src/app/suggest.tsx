@@ -17,7 +17,7 @@ import {
 import MapView, { type Region } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import HandButton from '@/components/HandButton';
+import InkButton from '@/components/InkButton';
 import HandText from '@/components/HandText';
 import Icon from '@/components/Icon';
 import { useCurrentLocation } from '@/hooks/useCurrentLocation';
@@ -227,11 +227,10 @@ export default function SuggestScreen() {
           </View>
         )}
 
-        <HandButton
+        <InkButton
           label={sending ? 'sending...' : 'send it in'}
           onPress={send}
           disabled={!ready}
-          seed={5}
           style={styles.send}
           accessibilityHint="saves the place so walks can pass it"
         />

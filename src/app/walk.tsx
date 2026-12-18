@@ -7,7 +7,7 @@ import MapView, { Marker, Polyline } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import HandButton from '@/components/HandButton';
+import InkButton from '@/components/InkButton';
 import HandText from '@/components/HandText';
 import Icon, { type IconName } from '@/components/Icon';
 import MapPlaceMarker, { KIND_ICON } from '@/components/MapPlaceMarker';
@@ -269,7 +269,7 @@ function Walk({ trip }: { trip: Trip }) {
               ? `${formatDistance(trip.route.distance)} walked.`
               : `${formatDistance(trip.route.distance)} walked, ${trip.stops.length} nice ${trip.stops.length === 1 ? 'thing' : 'things'} on the way.`}
           </Text>
-          <HandButton label="done" onPress={finish} seed={11} />
+          <InkButton label="done" onPress={finish} style={styles.done} />
         </View>
       ) : (
         <View style={[styles.bottomBar, { bottom: insets.bottom + 10 }]}>
@@ -434,5 +434,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
+  done: { alignSelf: 'stretch', marginHorizontal: 24, marginTop: 12 },
   arrivedText: { fontSize: 17, color: colors.muted, paddingHorizontal: 32, textAlign: 'center' },
 });

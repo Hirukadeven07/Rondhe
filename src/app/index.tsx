@@ -330,12 +330,14 @@ export default function PlanScreen() {
               label="start wandering"
               onPress={startWandering}
               dimmed={plan.status !== 'ready'}
+              style={styles.mainButton}
               icon={<Icon name="arrowUp" size={22} color={colors.paper} strokeWidth={2.2} />}
             />
           ) : (
             <InkButton
               label="find the way"
               onPress={findTheWay}
+              style={styles.mainButton}
               icon={<Icon name="search" size={22} color={colors.paper} strokeWidth={2.2} />}
             />
           )}
@@ -381,6 +383,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.5 },
   spacer: { flex: 1, pointerEvents: 'none' },
   bottom: { gap: 6, pointerEvents: 'box-none' },
+  mainButton: { marginHorizontal: 24 },
   recentre: { alignSelf: 'flex-end', marginRight: 24, marginBottom: 4, padding: 4 },
   status: { textAlign: 'center', fontSize: 16, color: colors.muted, paddingHorizontal: 32, marginTop: 6 },
   endDot: {
