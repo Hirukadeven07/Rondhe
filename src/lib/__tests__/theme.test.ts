@@ -10,6 +10,6 @@ describe('paperAt', () => {
   });
 
   it('is the icy blue paper', () => {
-    expect(paperAt(1)).toBe('rgba(231, 246, 255, 1)');
+    expect(paperAt(1)).toBe('rgba(238, 249, 255, 1)');
   });
 });

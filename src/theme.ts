@@ -1,15 +1,15 @@
 // Colours and type shared by every screen: paper, ink and one ballpoint blue.
-// The paper is an icy blue, almost white: two sky blues mixed half and half, at 30% on white.
+// The paper is an icy blue, almost white: two sky blues mixed half and half, at 22% on white.
 
 export const colors = {
-  paper: '#E7F6FF',
+  paper: '#EEF9FF',
   ink: '#151413',
   muted: '#8A867E',
   faint: '#C9C5BA',
   /** Unpicked words on a toggle: darker than muted, so they still read on the track. */
   dim: '#6F6B62',
   /** A toggle's track, a shade under the paper. */
-  track: '#D2E4F1',
+  track: '#D9E6F1',
   line: '#24221F',
   blue: '#2A3BD4',
   blueSoft: 'rgba(42, 59, 212, 0.45)',
@@ -17,7 +17,7 @@ export const colors = {
   nightLine: '#3A3936',
   nightText: '#F4F2EA',
   nightMuted: '#9C998F',
-  card: 'rgba(231, 246, 255, 0.92)',
+  card: 'rgba(238, 249, 255, 0.92)',
 } as const;
 
 /** The paper colour at some opacity, for washes and fades over the map. */
