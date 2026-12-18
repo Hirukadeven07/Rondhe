@@ -17,9 +17,9 @@ import MapView, { Marker, Polyline } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import HandButton from '@/components/HandButton';
-import HandText from '@/components/HandText';
 import Icon from '@/components/Icon';
 import LostSlider from '@/components/LostSlider';
+import Wordmark from '@/components/Wordmark';
 import MapPlaceMarker from '@/components/MapPlaceMarker';
 import { useCurrentLocation } from '@/hooks/useCurrentLocation';
 import { regionAround } from '@/lib/core';
@@ -226,9 +226,7 @@ export default function PlanScreen() {
       <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={[styles.header, { paddingTop: insets.top + 24 }]}>
           <View style={styles.titleRow}>
-            <HandText size={34} weight={9}>
-              rondhe.
-            </HandText>
+            <Wordmark height={62} />
             <Pressable
               onPress={() => router.push('/suggest')}
               hitSlop={12}

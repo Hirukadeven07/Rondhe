@@ -3,6 +3,7 @@ import { describe, expect, test } from '@jest/globals';
 import { GLYPHS } from '../glyphs';
 import { layoutHand } from '../hand';
 import { scribblePill } from '../scribble';
+import { WORDMARK_GROUPS, WORDMARK_INK, WORDMARK_SLANT, WORDMARK_STROKE } from '../wordmark';
 
 describe('layoutHand', () => {
   test('covers every lower-case letter and the punctuation the app uses', () => {
@@ -35,5 +36,28 @@ describe('scribblePill', () => {
     expect(Math.max(...xs)).toBeLessThan(241);
     expect(Math.min(...ys)).toBeGreaterThan(-1);
     expect(Math.max(...ys)).toBeLessThan(75);
+  });
+});
+
+// Jest runs in Node; the app's TypeScript setup has no Node types.
+declare const __dirname: string;
+
+describe('wordmark', () => {
+  // Read the banner itself, so the app's wordmark cannot drift from it.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { readFileSync } = require('fs') as { readFileSync(path: string, encoding: 'utf8'): string };
+  const banner = readFileSync(`${__dirname}/../../../brand/rondhe-banner.svg`, 'utf8');
+
+  test('draws the same strokes, tilts, colour and weight as the banner', () => {
+    const bannerGroups = [...banner.matchAll(/<g transform="(translate\(\d+ 0\) rotate[^"]*)">(.*?)<\/g>/g)].map(
+      ([, transform, body]) => ({
+        transform,
+        strokes: [...body.matchAll(/<path d="([^"]*)"\/>/g)].map(([, d]) => d),
+      }),
+    );
+    expect(bannerGroups).toHaveLength(3);
+    expect(WORDMARK_GROUPS).toEqual(bannerGroups);
+    expect(banner).toContain(`stroke="${WORDMARK_INK}" stroke-width="${WORDMARK_STROKE}"`);
+    expect(banner).toContain(`<g transform="${WORDMARK_SLANT}">`);
   });
 });
