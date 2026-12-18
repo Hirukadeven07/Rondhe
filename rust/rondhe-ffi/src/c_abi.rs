@@ -2,8 +2,9 @@
 //! `tests/c/` compiles against that header and fails if they drift.
 
 use rondhe_core::geo::{Coordinate, region_around};
+use rondhe_core::wander::{self, MAX_WANDER_STOPS};
 
-use crate::Status;
+use crate::{Status, unpack_candidates};
 
 /// `RondheRegion` in the header.
 #[repr(C)]
@@ -58,6 +59,78 @@ pub unsafe extern "C" fn rondhe_region_around(
     }
 }
 
+/// Plans the stops of a walk from start to end (see `wander::plan` in
+/// rondhe-core). `candidates` holds `candidate_count` triples of
+/// `[latitude, longitude, weight]`. Writes the chosen candidate indices, in
+/// walking order, to `out` and their number to `out_len`, and returns
+/// [`Status::Ok`]. On any other status `out` and `out_len` are left
+/// untouched.
+///
+/// # Safety
+///
+/// `candidates` must be null (only when `candidate_count` is 0) or point to
+/// `3 * candidate_count` readable doubles. `out` must be null or point to
+/// `out_capacity` writable `u32`s, and `out_len` null or point to one
+/// writable `usize`.
+#[unsafe(no_mangle)]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn rondhe_plan_wander(
+    start_latitude: f64,
+    start_longitude: f64,
+    end_latitude: f64,
+    end_longitude: f64,
+    candidates: *const f64,
+    candidate_count: usize,
+    level: f64,
+    out: *mut u32,
+    out_capacity: usize,
+    out_len: *mut usize,
+) -> i32 {
+    if out.is_null() || out_len.is_null() || out_capacity < MAX_WANDER_STOPS {
+        return Status::InvalidOutput as i32;
+    }
+    if u32::try_from(candidate_count).is_err() {
+        return Status::InvalidInput as i32;
+    }
+    let flat: &[f64] = if candidate_count == 0 {
+        &[]
+    } else if candidates.is_null() {
+        return Status::InvalidInput as i32;
+    } else {
+        let Some(len) = candidate_count.checked_mul(3) else {
+            return Status::InvalidInput as i32;
+        };
+        // SAFETY: non-null checked above; length is the caller's contract.
+        unsafe { std::slice::from_raw_parts(candidates, len) }
+    };
+    let Some(candidates) = unpack_candidates(flat) else {
+        return Status::InvalidInput as i32;
+    };
+    let start = Coordinate {
+        latitude: start_latitude,
+        longitude: start_longitude,
+    };
+    let end = Coordinate {
+        latitude: end_latitude,
+        longitude: end_longitude,
+    };
+    match wander::plan(start, end, &candidates, level) {
+        Ok(stops) => {
+            // SAFETY: non-null checked above; out_capacity >= MAX_WANDER_STOPS
+            // >= stops.len(), and validity is the caller's contract.
+            let out = unsafe { std::slice::from_raw_parts_mut(out, out_capacity) };
+            for (slot, &stop) in out.iter_mut().zip(&stops) {
+                // Every index is below candidate_count, checked to fit a u32.
+                *slot = stop as u32;
+            }
+            // SAFETY: as above.
+            unsafe { out_len.write(stops.len()) };
+            Status::Ok as i32
+        }
+        Err(error) => Status::from(error) as i32,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -93,5 +166,81 @@ mod tests {
     fn rejects_a_null_output() {
         let status = unsafe { rondhe_region_around(0.0, 0.0, 0.02, std::ptr::null_mut()) };
         assert_eq!(status, Status::InvalidOutput as i32);
+    }
+
+    // Two candidates on the way north; the far one is out of reach.
+    const CANDIDATES: [f64; 6] = [6.9048, 79.8552, 3.0, 6.905, 79.88, 5.0];
+
+    #[test]
+    fn plans_a_wander() {
+        let mut out = [u32::MAX; MAX_WANDER_STOPS];
+        let mut len = usize::MAX;
+        let status = unsafe {
+            rondhe_plan_wander(
+                6.9,
+                79.855,
+                6.91,
+                79.855,
+                CANDIDATES.as_ptr(),
+                2,
+                0.5,
+                out.as_mut_ptr(),
+                out.len(),
+                &mut len,
+            )
+        };
+        assert_eq!(status, Status::Ok as i32);
+        assert_eq!(&out[..len], &[0]);
+    }
+
+    #[test]
+    fn rejects_bad_wander_buffers() {
+        let mut out = [0u32; MAX_WANDER_STOPS];
+        let mut len = 0usize;
+        let short = unsafe {
+            rondhe_plan_wander(
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                CANDIDATES.as_ptr(),
+                2,
+                0.5,
+                out.as_mut_ptr(),
+                MAX_WANDER_STOPS - 1,
+                &mut len,
+            )
+        };
+        assert_eq!(short, Status::InvalidOutput as i32);
+        let null_input = unsafe {
+            rondhe_plan_wander(
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                std::ptr::null(),
+                2,
+                0.5,
+                out.as_mut_ptr(),
+                out.len(),
+                &mut len,
+            )
+        };
+        assert_eq!(null_input, Status::InvalidInput as i32);
+        let bad_level = unsafe {
+            rondhe_plan_wander(
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                std::ptr::null(),
+                0,
+                2.0,
+                out.as_mut_ptr(),
+                out.len(),
+                &mut len,
+            )
+        };
+        assert_eq!(bad_level, Status::InvalidLevel as i32);
     }
 }

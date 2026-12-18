@@ -11,6 +11,18 @@ export type RondheCoreNativeModule = {
    * with code `ERR_RONDHE_STATUS_<n>` when Rust returns a non-zero status.
    */
   regionAround(latitude: number, longitude: number, delta: number): number[];
+  /**
+   * Indices of the chosen candidates, in walking order. `candidates` holds
+   * [latitude, longitude, weight] triples. Throws like regionAround.
+   */
+  planWander(
+    startLatitude: number,
+    startLongitude: number,
+    endLatitude: number,
+    endLongitude: number,
+    candidates: number[],
+    level: number,
+  ): number[];
 };
 
 export default requireOptionalNativeModule<RondheCoreNativeModule>('RondheCore');

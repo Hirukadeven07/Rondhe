@@ -55,3 +55,29 @@ export function regionAround(coordinate: Coordinate, delta: number = DEFAULT_DEL
     longitudeDelta: Math.min(delta, 360),
   };
 }
+
+/** Mean Earth radius in metres (IUGG). */
+export const EARTH_RADIUS_METERS = 6_371_008.8;
+
+const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
+
+/**
+ * Great-circle distance between two coordinates, in metres (haversine).
+ * Throws a RangeError for a non-finite coordinate.
+ */
+export function distanceMeters(a: Coordinate, b: Coordinate): number {
+  if (
+    !Number.isFinite(a.latitude) ||
+    !Number.isFinite(a.longitude) ||
+    !Number.isFinite(b.latitude) ||
+    !Number.isFinite(b.longitude)
+  ) {
+    throw new RangeError('Coordinate must be finite');
+  }
+  const dLat = toRadians(b.latitude - a.latitude);
+  const dLon = toRadians(b.longitude - a.longitude);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRadians(a.latitude)) * Math.cos(toRadians(b.latitude)) * Math.sin(dLon / 2) ** 2;
+  return 2 * EARTH_RADIUS_METERS * Math.asin(Math.min(1, Math.sqrt(h)));
+}

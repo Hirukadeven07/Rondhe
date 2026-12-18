@@ -7,3 +7,5 @@
 #![warn(missing_docs)]
 
 pub mod geo;
+pub mod route;
+pub mod wander;
