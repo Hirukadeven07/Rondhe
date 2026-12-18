@@ -48,7 +48,7 @@ The app reaches Rust through the local Expo module in `modules/rondhe-core` (aut
 
 ## App layout
 
-- `src/app/`: screens. `index` plans a walk (search, ""wander" toggle, route preview), `walk` guides it turn by turn, `suggest` (a modal) saves a place someone recommends.
+- `src/app/`: screens. `index` plans a walk (search, "wander" toggle, route preview), `walk` guides it turn by turn, `suggest` (a modal) saves a place someone recommends.
 - `src/services/`: I/O. Place search (Photon), interesting places (Overpass), walking directions (OSRM foot), and suggestions stored on the device with `expo-file-system`. Endpoints are in `src/services/endpoints.ts`; they are free OpenStreetMap services with fair-use limits, so move to a paid or self-hosted instance before a public release.
 - `src/lib/`: pure logic. `wander.ts` (which stops to visit) and `route.ts` (where the walker is on the line) are twins of the Rust core; reach `planWander` through `src/lib/core.ts`.
 - `src/brand/` and `src/components/`: the Rondhe Hand lettering (ported from `brand/rondhe-hand.html`), hand-drawn icons and outlines.
