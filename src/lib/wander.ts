@@ -11,6 +11,9 @@ export type WanderCandidate = Coordinate & { weight: number };
 /** Most stops a single walk takes in, at the highest level. */
 export const MAX_WANDER_STOPS = 10;
 
+/** The most stops a walk at this level (0 to 1) may take in. */
+export const maxWanderStops = (level: number) => Math.min(MAX_WANDER_STOPS, Math.ceil(level * MAX_WANDER_STOPS));
+
 /** Extra walking allowed at level 1 for a short trip, in metres. */
 export const MIN_DETOUR_METERS = 1500;
 
@@ -55,7 +58,7 @@ export function planWander(
     }
   }
 
-  const maxStops = Math.min(MAX_WANDER_STOPS, Math.ceil(level * MAX_WANDER_STOPS));
+  const maxStops = maxWanderStops(level);
   if (maxStops === 0) return [];
 
   const direct = distanceMeters(start, end);
