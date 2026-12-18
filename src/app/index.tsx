@@ -30,7 +30,7 @@ import type { InterestingPlace } from '@/services/interesting';
 import { searchPlaces, type Place } from '@/services/places';
 import { findCandidates, planTrip, wanderMinutes, type Trip } from '@/services/trip';
 import { setTrip } from '@/state/trip';
-import { colors, WALKING_SPEED } from '@/theme';
+import { colors, paperAt, WALKING_SPEED } from '@/theme';
 
 /** The outcome of one planning request, tagged with what was asked. */
 type PlanResult = { key: string; trip: Trip } | { key: string; error: string };
@@ -211,12 +211,12 @@ export default function PlanScreen() {
       {/* Washes the map toward paper, and fades it out under the text. */}
       <View style={[StyleSheet.absoluteFill, styles.wash]} />
       <LinearGradient
-        colors={[colors.paper, 'rgba(253,251,240,0.92)', 'rgba(253,251,240,0)']}
+        colors={[colors.paper, paperAt(0.92), paperAt(0)]}
         locations={[0, 0.55, 1]}
         style={[styles.topFade, { height: insets.top + (destination ? 230 : 190) }]}
       />
       <LinearGradient
-        colors={['rgba(253,251,240,0)', 'rgba(253,251,240,0.9)', 'rgba(253,251,240,0.96)']}
+        colors={[paperAt(0), paperAt(0.9), paperAt(0.96)]}
         locations={[0, 0.45, 1]}
         style={styles.bottomFade}
       />
@@ -349,7 +349,7 @@ export default function PlanScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.paper },
-  wash: { backgroundColor: 'rgba(253, 251, 240, 0.28)', pointerEvents: 'none' },
+  wash: { backgroundColor: paperAt(0.28), pointerEvents: 'none' },
   topFade: { position: 'absolute', top: 0, left: 0, right: 0, pointerEvents: 'none' },
   bottomFade: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 360, pointerEvents: 'none' },
   overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, pointerEvents: 'box-none' },

@@ -5,7 +5,7 @@ import { Marker } from 'react-native-maps';
 import Icon, { type IconName } from '@/components/Icon';
 import type { Coordinate } from '@/lib/geo';
 import type { PlaceKind } from '@/services/interesting';
-import { colors } from '@/theme';
+import { colors, paperAt } from '@/theme';
 
 export const KIND_ICON: Record<PlaceKind, IconName> = {
   history: 'history',
@@ -46,6 +46,6 @@ export default function MapPlaceMarker({ coordinate, kind, title, faded }: Props
 }
 
 const styles = StyleSheet.create({
-  badge: { padding: 3, borderRadius: 20, backgroundColor: 'rgba(253, 251, 240, 0.7)' },
+  badge: { padding: 3, borderRadius: 20, backgroundColor: paperAt(0.7) },
   faded: { opacity: 0.4 },
 });
