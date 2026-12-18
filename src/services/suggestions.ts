@@ -16,6 +16,8 @@ export type Suggestion = Coordinate & {
   why: string;
   /** Street or address the person gave, if any. */
   where?: string;
+  /** Quick words picked for it, such as "hidden" or "a great view". */
+  traits?: string[];
   /** file:// URI of the photo, copied into the app's documents. */
   photo?: string;
   createdAt: string;

@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Animated,
   Easing,
@@ -24,6 +24,8 @@ const RED_MS = 420;
 const INK_MS = 440;
 // The discs reach a little past the corners, so their round edges leave the pill cleanly.
 const OVERSHOOT = 1.04;
+/** How faded the pill is while it can't be pressed. */
+const DIM_OPACITY = 0.4;
 
 // Transforms and opacity only, so on a phone the whole press runs on the UI thread.
 const native = Platform.OS !== 'web';
@@ -33,6 +35,8 @@ type Props = {
   label: string;
   onPress: () => void;
   icon?: ReactNode;
+  /** Put the icon after the label, e.g. an arrow on "next". */
+  iconAfter?: boolean;
   disabled?: boolean;
   /** Fades the button without disabling the press, e.g. while the walk is still being planned. */
   dimmed?: boolean;
@@ -45,7 +49,7 @@ type Props = {
  * ends; once it gets there (and the finger is up), the ink follows it out and the red leaves
  * through the ends.
  */
-export default function InkButton({ label, onPress, icon, disabled, dimmed, style, accessibilityHint }: Props) {
+export default function InkButton({ label, onPress, icon, iconAfter, disabled, dimmed, style, accessibilityHint }: Props) {
   const [size, setSize] = useState({ width: 0, height: HEIGHT });
   const [anim] = useState(() => ({
     scale: new Animated.Value(1),
@@ -53,9 +57,26 @@ export default function InkButton({ label, onPress, icon, disabled, dimmed, styl
     ink: new Animated.Value(0),
     /** 1 while a press is playing out, so both discs are hidden at rest. */
     active: new Animated.Value(0),
+    fade: new Animated.Value(disabled || dimmed ? DIM_OPACITY : 1),
   }));
   // Handlers only: when the red reached the ends, and whether the finger is still down.
-  const press = useRef({ held: false, reached: false, timer: undefined as ReturnType<typeof setTimeout> | undefined });
+  const press = useRef({
+    held: false,
+    reached: false,
+    timer: undefined as ReturnType<typeof setTimeout> | undefined,
+    /** When the press that's playing will be over, in ms since the epoch. */
+    until: 0,
+  });
+
+  // Fade when it can't be pressed. A press that is still playing (say "next" led to a step that
+  // isn't answered yet) finishes first, so its red is never seen half faded.
+  const off = !!(disabled || dimmed);
+  useEffect(() => {
+    const wait = off ? Math.max(0, press.current.until - Date.now()) : 0;
+    const fade = Animated.timing(anim.fade, { toValue: off ? DIM_OPACITY : 1, duration: 180, delay: wait, useNativeDriver: native });
+    fade.start();
+    return () => fade.stop();
+  }, [off, anim.fade]);
 
   const { width, height } = size;
   const diameter = Math.hypot(width, height) * OVERSHOOT;
@@ -90,6 +111,7 @@ export default function InkButton({ label, onPress, icon, disabled, dimmed, styl
     anim.active.setValue(1);
     press.current.held = true;
     press.current.reached = false;
+    press.current.until = Date.now() + RED_MS + INK_MS;
 
     Animated.timing(anim.scale, { toValue: PRESSED_SCALE, duration: 140, easing: outQuart, useNativeDriver: native }).start();
     Animated.timing(anim.red, { toValue: 1, duration: RED_MS, easing: outQuart, useNativeDriver: native }).start();
@@ -106,6 +128,7 @@ export default function InkButton({ label, onPress, icon, disabled, dimmed, styl
     press.current.held = false;
     Animated.spring(anim.scale, { toValue: 1, speed: 14, bounciness: 9, useNativeDriver: native }).start();
     if (press.current.reached) followWithInk();
+    else press.current.until = Math.max(press.current.until, Date.now() + INK_MS);
   };
 
   const disc = { width: diameter, height: diameter, borderRadius: diameter / 2, left: (width - diameter) / 2, top: (height - diameter) / 2 };
@@ -126,10 +149,10 @@ export default function InkButton({ label, onPress, icon, disabled, dimmed, styl
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: !!disabled }}
-      style={[styles.button, (disabled || dimmed) && styles.dimmed, style]}
+      style={[styles.button, style]}
       hitSlop={6}
     >
-      <Animated.View style={[styles.pill, { transform: [{ scale: anim.scale }] }]}>
+      <Animated.View style={[styles.pill, { opacity: anim.fade, transform: [{ scale: anim.scale }] }]}>
         <View style={styles.clip}>
           {width > 0 && (
             <>
@@ -142,10 +165,11 @@ export default function InkButton({ label, onPress, icon, disabled, dimmed, styl
             </>
           )}
           <View style={styles.content}>
-            {icon}
+            {!iconAfter && icon}
             <Text style={styles.label} numberOfLines={1}>
               {label}
             </Text>
+            {iconAfter && icon}
           </View>
         </View>
       </Animated.View>
@@ -155,7 +179,6 @@ export default function InkButton({ label, onPress, icon, disabled, dimmed, styl
 
 const styles = StyleSheet.create({
   button: { height: HEIGHT },
-  dimmed: { opacity: 0.4 },
   // The shadow sits outside the clip: a clipping view can cut its own shadow off on iOS.
   pill: { flex: 1, borderRadius: HEIGHT / 2, backgroundColor: colors.ink, boxShadow: '0px 6px 18px rgba(21, 20, 19, 0.22)' },
   clip: { flex: 1, borderRadius: HEIGHT / 2, overflow: 'hidden' },
