@@ -3,8 +3,9 @@ import { useEffect, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
 import MapView from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Defs, Mask, Path } from 'react-native-svg';
 
+import { TICK_CENTRE, TICK_CENTRE_LENGTH, TICK_OUTLINE, TICK_VIEWBOX } from '@/brand/tick';
 import { WORDMARK_INK } from '@/brand/wordmark';
 import Icon from '@/components/Icon';
 import InkButton from '@/components/InkButton';
@@ -14,9 +15,17 @@ import { thanksLine } from '@/lib/suggestSteps';
 import { colors } from '@/theme';
 
 const native = Platform.OS !== 'web';
-const TICK = 92;
+const TICK_WIDTH = 168;
+const TICK_HEIGHT = (TICK_WIDTH * 120) / 200;
 const MARKER = 34;
+/** How long the brush takes from the left end of the tick to its tip. */
+const BRUSH_MS = 700;
+const BRUSH_DELAY = 220;
 const outBack = Easing.out(Easing.back(1.7));
+// A pen flick: eases into the short down-stroke, whips along the long stroke, settles at the tip.
+const flick = Easing.bezier(0.42, 0, 0.12, 1);
+
+const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 type Props = {
   what: string;
@@ -25,73 +34,98 @@ type Props = {
   onDone: () => void;
 };
 
-/** What you see once a suggestion is saved: a red tick, a line about it, and its pin dropping onto the map. */
+/**
+ * What you see once a suggestion is saved: the red tick brushed on from left to right, a line
+ * about the place, and its pin dropping onto the map.
+ */
 export default function SuggestThanks({ what, street, coordinate, onDone }: Props) {
   const insets = useSafeAreaInsets();
   const [anim] = useState(() => ({
     enter: new Animated.Value(0),
-    tick: new Animated.Value(0),
-    draw: new Animated.Value(0),
+    brush: new Animated.Value(0),
+    pop: new Animated.Value(0),
+    text: new Animated.Value(0),
+    map: new Animated.Value(0),
     marker: new Animated.Value(0),
   }));
   const line = thanksLine(what, street);
 
   useEffect(() => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
-    const timing = (value: Animated.Value, duration: number, easing: (t: number) => number, delay = 0) =>
-      Animated.timing(value, { toValue: 1, duration, easing, delay, useNativeDriver: native });
+    const timing = (value: Animated.Value, duration: number, easing: (t: number) => number, delay = 0, useNativeDriver = native) =>
+      Animated.timing(value, { toValue: 1, duration, easing, delay, useNativeDriver });
     const all = Animated.parallel([
       timing(anim.enter, 320, Easing.out(Easing.cubic)),
-      timing(anim.tick, 400, outBack, 120),
-      timing(anim.draw, 400, Easing.out(Easing.cubic), 420),
-      timing(anim.marker, 450, outBack, 900),
+      // The dash offset of an SVG stroke can't run on the native driver.
+      timing(anim.brush, BRUSH_MS, flick, BRUSH_DELAY, false),
+      timing(anim.pop, 300, Easing.inOut(Easing.quad), BRUSH_DELAY + BRUSH_MS - 20),
+      timing(anim.text, 340, Easing.out(Easing.cubic), 700),
+      timing(anim.map, 320, Easing.out(Easing.cubic), 820),
+      timing(anim.marker, 450, outBack, 1150),
     ]);
     all.start();
-    return () => all.stop();
+    // The buzz lands as the brush reaches the tip.
+    const buzz = setTimeout(() => {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+    }, BRUSH_DELAY + BRUSH_MS - 60);
+    return () => {
+      all.stop();
+      clearTimeout(buzz);
+    };
   }, [anim]);
+
+  const rise = (value: Animated.Value, by: number) => ({
+    opacity: value,
+    transform: [{ translateY: value.interpolate({ inputRange: [0, 1], outputRange: [by, 0] }) }],
+  });
 
   return (
     <Animated.View
       style={[
         styles.screen,
         { paddingTop: insets.top + 110, paddingBottom: Math.max(insets.bottom, 16) + 8 },
-        {
-          opacity: anim.enter,
-          transform: [{ translateY: anim.enter.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }],
-        },
+        rise(anim.enter, 24),
       ]}
     >
       <View style={styles.middle}>
-        <Animated.View style={[styles.tick, { transform: [{ scale: anim.tick }] }]}>
-          <Svg width={TICK} height={TICK} viewBox="0 0 92 92">
-            <Path
-              d="M27 47 L40 60 L66 33"
-              fill="none"
-              stroke={colors.paper}
-              strokeWidth={7}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
+        <Animated.View
+          style={{ transform: [{ scale: anim.pop.interpolate({ inputRange: [0, 0.45, 1], outputRange: [1, 1.045, 1] }) }] }}
+          accessible
+          accessibilityRole="image"
+          accessibilityLabel="sent"
+        >
+          <Svg width={TICK_WIDTH} height={TICK_HEIGHT} viewBox={TICK_VIEWBOX}>
+            <Defs>
+              {/* A thick round brush runs along the tick's centre line, revealing the red under it. */}
+              <Mask id="tickBrush" maskUnits="userSpaceOnUse" x={-20} y={-20} width={240} height={160}>
+                <AnimatedPath
+                  d={TICK_CENTRE}
+                  fill="none"
+                  stroke="#fff"
+                  strokeWidth={40}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeDasharray={[TICK_CENTRE_LENGTH, TICK_CENTRE_LENGTH]}
+                  strokeDashoffset={anim.brush.interpolate({ inputRange: [0, 1], outputRange: [TICK_CENTRE_LENGTH, 0] })}
+                  strokeOpacity={anim.brush.interpolate({ inputRange: [0, 0.001, 1], outputRange: [0, 1, 1] })}
+                />
+              </Mask>
+            </Defs>
+            <Path d={TICK_OUTLINE} fill={WORDMARK_INK} mask="url(#tickBrush)" />
           </Svg>
-          {/* A red cover slides off to the right, so the tick looks drawn from left to right. */}
-          <Animated.View
-            style={[
-              styles.tickCover,
-              { transform: [{ translateX: anim.draw.interpolate({ inputRange: [0, 1], outputRange: [0, 72] }) }] },
-            ]}
-          />
         </Animated.View>
 
-        <Text style={styles.title} accessibilityRole="header">
-          thanks.
-        </Text>
-        <Text style={styles.line}>
-          {line.before}
-          <Text style={styles.what}>{line.what}</Text>
-          {line.after}
-        </Text>
+        <Animated.View style={[styles.words, rise(anim.text, 12)]}>
+          <Text style={styles.title} accessibilityRole="header">
+            thanks.
+          </Text>
+          <Text style={styles.line}>
+            {line.before}
+            <Text style={styles.what}>{line.what}</Text>
+            {line.after}
+          </Text>
+        </Animated.View>
 
-        <View style={styles.map}>
+        <Animated.View style={[styles.map, { opacity: anim.map }]}>
           <MapView
             style={StyleSheet.absoluteFill}
             initialRegion={regionAround(coordinate, 0.004)}
@@ -116,8 +150,8 @@ export default function SuggestThanks({ what, street, coordinate, onDone }: Prop
           >
             <Icon name="yours" size={18} color={colors.paper} strokeWidth={2.2} />
           </Animated.View>
-        </View>
-        <Text style={styles.hint}>it&apos;ll show up on walks as one of yours.</Text>
+        </Animated.View>
+        <Animated.Text style={[styles.hint, { opacity: anim.map }]}>it&apos;ll show up on walks as one of yours.</Animated.Text>
       </View>
 
       <InkButton label="done" onPress={onDone} style={styles.done} />
@@ -128,14 +162,7 @@ export default function SuggestThanks({ what, street, coordinate, onDone }: Prop
 const styles = StyleSheet.create({
   screen: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.paper, paddingHorizontal: 30 },
   middle: { flex: 1, alignItems: 'center' },
-  tick: {
-    width: TICK,
-    height: TICK,
-    borderRadius: TICK / 2,
-    backgroundColor: WORDMARK_INK,
-    overflow: 'hidden',
-  },
-  tickCover: { position: 'absolute', top: 0, bottom: 0, left: 22, width: 70, backgroundColor: WORDMARK_INK },
+  words: { alignItems: 'center' },
   title: { fontSize: 34, fontWeight: '600', letterSpacing: -0.8, color: colors.ink, marginTop: 26, marginBottom: 12 },
   line: { fontSize: 16, lineHeight: 23, color: colors.dim, textAlign: 'center', maxWidth: 300 },
   what: { color: colors.ink, fontWeight: '600' },
