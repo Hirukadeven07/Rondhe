@@ -1,3 +1,4 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import * as Location from 'expo-location';
 import { useKeepAwake } from 'expo-keep-awake';
 import { Redirect, useRouter } from 'expo-router';
@@ -7,10 +8,10 @@ import MapView, { Marker, Polyline } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
+import { TICK_OUTLINE, TICK_VIEWBOX } from '@/brand/tick';
 import InkButton from '@/components/InkButton';
-import HandText from '@/components/HandText';
 import Icon, { type IconName } from '@/components/Icon';
-import MapPlaceMarker, { KIND_ICON } from '@/components/MapPlaceMarker';
+import MapPlaceMarker, { KIND_ICON, MapEndMarker } from '@/components/MapPlaceMarker';
 import { formatClock, formatDistance, formatDuration } from '@/lib/format';
 import type { Coordinate } from '@/lib/geo';
 import { progressAlong } from '@/lib/route';
@@ -19,7 +20,7 @@ import { fetchWalkingRoute } from '@/services/routing';
 import { wanderMinutes, type Trip } from '@/services/trip';
 import { walkView } from '@/services/walk';
 import { setTrip, useTrip } from '@/state/trip';
-import { colors, WALKING_SPEED } from '@/theme';
+import { colors, paperAt, WALKING_SPEED } from '@/theme';
 
 const MANEUVER_ICON: Record<Maneuver, { name: IconName; mirrored?: boolean }> = {
   depart: { name: 'arrowUp' },
@@ -195,7 +196,9 @@ function Walk({ trip }: { trip: Trip }) {
         onPanDrag={() => follow && setFollow(false)}
         onRegionChangeComplete={onRegionChangeComplete}
       >
-        <Polyline coordinates={trip.route.line} strokeColor={colors.blue} strokeWidth={6} />
+        {/* A paper edge keeps the ink line clear of the streets under it. */}
+        <Polyline coordinates={trip.route.line} strokeColor={colors.paper} strokeWidth={11} />
+        <Polyline coordinates={trip.route.line} strokeColor={colors.ink} strokeWidth={5} />
         {trip.stops.map((place, i) => (
           <MapPlaceMarker
             key={place.id}
@@ -205,18 +208,33 @@ function Walk({ trip }: { trip: Trip }) {
             faded={view.nextStop === null || i < view.nextStop}
           />
         ))}
-        <Marker coordinate={trip.destination} anchor={{ x: 0.5, y: 0.5 }} title={trip.destination.name}>
-          <View style={styles.endDot} />
-        </Marker>
+        <MapEndMarker coordinate={trip.destination} title={trip.destination.name} />
         <Marker coordinate={position} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges>
           {/* Following turns the map to the walker's heading, so the arrow points up. */}
           <WalkerArrow rotation={follow ? 0 : heading - cameraHeading} />
         </Marker>
       </MapView>
 
-      <View style={[styles.topCard, { top: insets.top + 8 }]}>
+      {/* As on the plan screen: the map washes toward paper and fades out under the words. */}
+      <View style={[StyleSheet.absoluteFill, styles.wash]} />
+      <LinearGradient
+        colors={[colors.paper, paperAt(0.95), paperAt(0)]}
+        locations={[0, 0.62, 1]}
+        style={[styles.fade, { top: 0, height: insets.top + 270 }]}
+      />
+      {!view.arrived && (
+        <LinearGradient
+          colors={[paperAt(0), paperAt(0.92), colors.paper]}
+          locations={[0, 0.4, 1]}
+          style={[styles.fade, { bottom: 0, height: insets.bottom + 250 }]}
+        />
+      )}
+
+      <View style={[styles.top, { top: insets.top + 20 }]}>
         <View style={styles.turnRow}>
-          <Icon name={turn.name} mirrored={turn.mirrored} size={64} color={colors.nightText} strokeWidth={1.5} />
+          <View style={styles.turnBadge}>
+            <Icon name={turn.name} mirrored={turn.mirrored} size={36} color={colors.paper} strokeWidth={2.4} />
+          </View>
           <View style={styles.turnText}>
             <Text style={styles.turnDistance}>{formatDistance(view.toNextStep)}</Text>
             <Text style={styles.turnStreet} numberOfLines={1}>
@@ -224,8 +242,11 @@ function Walk({ trip }: { trip: Trip }) {
             </Text>
           </View>
         </View>
+        <View style={styles.rule} />
         <View style={styles.nextRow}>
-          <Icon name={nextStop ? KIND_ICON[nextStop.kind] : 'arrive'} size={34} color={colors.nightText} strokeWidth={1.6} />
+          <View style={[styles.nextBadge, !nextStop && styles.nextBadgeEnd]}>
+            <Icon name={nextStop ? KIND_ICON[nextStop.kind] : 'arrive'} size={15} color={colors.paper} strokeWidth={2.2} />
+          </View>
           <Text style={styles.nextName} numberOfLines={1}>
             {nextStop ? nextStop.name : trip.destination.name}
           </Text>
@@ -238,32 +259,16 @@ function Walk({ trip }: { trip: Trip }) {
         )}
       </View>
 
-      <ProgressRail trip={trip} along={progress.distanceAlong} top={insets.top + 260} />
-
-      <Pressable
-        onPress={overview}
-        style={[styles.mapButton, styles.eyeButton, { bottom: insets.bottom + 120 }]}
-        hitSlop={10}
-        accessibilityRole="button"
-        accessibilityLabel="see the whole walk"
-      >
-        <Icon name="eye" size={40} strokeWidth={1.6} />
-      </Pressable>
-      <Pressable
-        onPress={() => setFollow(true)}
-        style={[styles.mapButton, styles.followButton, { bottom: insets.bottom + 120 }]}
-        hitSlop={10}
-        accessibilityRole="button"
-        accessibilityLabel="follow me"
-      >
-        <Icon name="locate" size={36} strokeWidth={1.5} color={follow ? colors.blue : colors.ink} />
-      </Pressable>
+      <ProgressRail trip={trip} along={progress.distanceAlong} top={insets.top + 250} />
 
       {view.arrived ? (
-        <View style={[styles.arrived, { paddingBottom: insets.bottom + 20 }]}>
-          <HandText size={34} color={colors.ink}>
+        <View style={[styles.arrived, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
+          <Svg width={96} height={58} viewBox={TICK_VIEWBOX} accessible accessibilityRole="image" accessibilityLabel="arrived">
+            <Path d={TICK_OUTLINE} fill={colors.red} />
+          </Svg>
+          <Text style={styles.arrivedTitle} accessibilityRole="header">
             you made it.
-          </HandText>
+          </Text>
           <Text style={styles.arrivedText}>
             {trip.stops.length === 0
               ? `${formatDistance(trip.route.distance)} walked.`
@@ -272,24 +277,49 @@ function Walk({ trip }: { trip: Trip }) {
           <InkButton label="done" onPress={finish} style={styles.done} />
         </View>
       ) : (
-        <View style={[styles.bottomBar, { bottom: insets.bottom + 10 }]}>
-          <Stat value={formatClock(now, view.remaining / WALKING_SPEED)} label="arrival" />
-          <Stat value={remainingTime.value} label={remainingTime.unit} />
-          <Stat value={`+${wanderMins}`} label="wander" />
-          <Stat value={formatDistance(view.remaining)} label="left" />
-          <Pressable onPress={stop} style={styles.close} hitSlop={8} accessibilityRole="button" accessibilityLabel="stop wandering">
-            <CloseCircle />
+        <>
+          <Pressable
+            onPress={overview}
+            style={[styles.mapButton, styles.eyeButton, { bottom: insets.bottom + 168 }]}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="see the whole walk"
+          >
+            <Icon name="eye" size={30} strokeWidth={1.7} />
           </Pressable>
-        </View>
+          <Pressable
+            onPress={() => setFollow(true)}
+            style={[styles.mapButton, styles.followButton, { bottom: insets.bottom + 168 }]}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="follow me"
+          >
+            <Icon name="locate" size={28} strokeWidth={1.6} color={follow ? colors.red : colors.ink} />
+          </Pressable>
+          <View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
+            <View style={styles.stats}>
+              <Stat value={formatClock(now, view.remaining / WALKING_SPEED)} label="arrival" />
+              <Stat value={remainingTime.value} label={remainingTime.unit} />
+              <Stat value={`+${wanderMins}`} label="wander" highlight />
+              <Stat value={formatDistance(view.remaining)} label="left" />
+            </View>
+            <InkButton
+              label="end walk"
+              onPress={stop}
+              icon={<Icon name="close" size={16} color={colors.paper} strokeWidth={2.4} />}
+              style={styles.endButton}
+            />
+          </View>
+        </>
       )}
     </View>
   );
 }
 
-function Stat({ value, label }: { value: string; label: string }) {
+function Stat({ value, label, highlight }: { value: string; label: string; highlight?: boolean }) {
   return (
     <View style={styles.stat}>
-      <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>
+      <Text style={[styles.statValue, highlight && styles.statHighlight]} numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </Text>
       <Text style={styles.statLabel}>{label}</Text>
@@ -297,34 +327,14 @@ function Stat({ value, label }: { value: string; label: string }) {
   );
 }
 
-function CloseCircle() {
-  return (
-    <Svg width={54} height={54} viewBox="0 0 60 60">
-      <Path
-        d="M30 4 C14 4 4.5 15 4.5 30 C4.5 45 15 55.5 30 55.5 C45 55.5 55.5 45 55.5 30 C55.5 16 47 5.5 33 4.6"
-        fill="none"
-        stroke={colors.nightText}
-        strokeWidth={2.2}
-        strokeLinecap="round"
-      />
-      <Path d="M22 22 C26 26 34 34 38 38.4 M38 22 C34 26 26 34 21.8 38" stroke={colors.nightText} strokeWidth={2.2} strokeLinecap="round" />
-    </Svg>
-  );
-}
-
-/** The walker: a hand-drawn arrow pointing the way they face. */
+/** The walker: a red arrow pointing the way they face, in a soft red halo. */
 function WalkerArrow({ rotation }: { rotation: number }) {
   return (
     <View style={styles.walker}>
+      <View style={styles.walkerHalo} />
       <View style={{ transform: [{ rotate: `${rotation}deg` }] }}>
-        <Svg width={46} height={46} viewBox="0 0 46 46">
-          <Path
-            d="M23 5 C27 15 32 26 37 39 C32 35 27.5 32.5 23 31.5 C18.5 32.5 14 35 9 39 C14 26 19 15 23 5 Z"
-            fill={colors.paper}
-            stroke={colors.blue}
-            strokeWidth={3}
-            strokeLinejoin="round"
-          />
+        <Svg width={34} height={34} viewBox="0 0 34 34">
+          <Path d="M17 3 L29 29 L17 23 L5 29 Z" fill={colors.red} stroke={colors.paper} strokeWidth={3} strokeLinejoin="round" />
         </Svg>
       </View>
     </View>
@@ -332,108 +342,113 @@ function WalkerArrow({ rotation }: { rotation: number }) {
 }
 
 /**
- * The whole walk as a line up the left edge: the walker's dot climbs from
- * the start at the bottom to the destination at the top, past each stop.
+ * The whole walk as a track up the left edge: red fills it from the start at
+ * the bottom to the walker, past each stop on the way to the destination at the top.
  */
 function ProgressRail({ trip, along, top }: { trip: Trip; along: number; top: number }) {
-  const height = 260;
+  const height = 250;
   const total = Math.max(trip.route.distance, 1);
   const y = (distance: number) => height - (Math.min(Math.max(distance, 0), total) / total) * height;
 
   return (
     <View style={[styles.rail, { top, height }]}>
-      <View style={styles.railLine} />
+      <View style={styles.railTrack} />
+      <View style={[styles.railDone, { top: y(along) }]} />
       {trip.stops.map((place, i) => (
-        <View key={place.id} style={[styles.railIcon, { top: y(trip.route.legEnds[i] ?? 0) - 16 }]}>
-          <Icon
-            name={KIND_ICON[place.kind]}
-            size={32}
-            color={trip.route.legEnds[i] < along ? colors.faint : colors.blue}
-            strokeWidth={1.8}
-          />
+        <View
+          key={place.id}
+          style={[styles.railStop, { top: y(trip.route.legEnds[i] ?? 0) - 12 }, trip.route.legEnds[i] < along && styles.railStopPassed]}
+        >
+          <Icon name={KIND_ICON[place.kind]} size={13} color={colors.paper} strokeWidth={2.3} />
         </View>
       ))}
-      <View style={[styles.railDot, { top: y(along) - 8 }]} />
+      <View style={[styles.railWalker, { top: y(along) - 9 }]} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.paper },
-  topCard: {
-    position: 'absolute',
-    left: 10,
-    right: 10,
-    borderRadius: 26,
-    backgroundColor: colors.night,
-    overflow: 'hidden',
+  wash: { backgroundColor: paperAt(0.2), pointerEvents: 'none' },
+  fade: { position: 'absolute', left: 0, right: 0, pointerEvents: 'none' },
+  top: { position: 'absolute', left: 24, right: 24 },
+  turnRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  turnBadge: {
+    width: 60,
+    height: 60,
+    borderRadius: 18,
+    backgroundColor: colors.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  turnRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 22, paddingVertical: 18, gap: 22 },
   turnText: { flex: 1 },
-  turnDistance: { fontSize: 46, fontWeight: '700', color: colors.nightText, letterSpacing: -0.5 },
-  turnStreet: { fontSize: 24, fontWeight: '500', color: '#CFCBC0' },
-  nextRow: {
-    flexDirection: 'row',
+  turnDistance: { fontSize: 38, fontWeight: '700', color: colors.ink, letterSpacing: -1, fontVariant: ['tabular-nums'] },
+  turnStreet: { fontSize: 19, fontWeight: '500', color: colors.dim, marginTop: -2 },
+  // The same ink underline as the search field on the plan screen.
+  rule: { height: 1.5, backgroundColor: colors.ink, marginTop: 16, marginBottom: 2 },
+  nextRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
+  nextBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: colors.ink,
     alignItems: 'center',
-    gap: 22,
-    paddingHorizontal: 22,
-    paddingVertical: 14,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.nightLine,
+    justifyContent: 'center',
   },
-  nextName: { flex: 1, fontSize: 19, color: '#D8D5CB' },
-  nextDistance: { fontSize: 19, color: colors.nightMuted },
-  note: { color: colors.nightMuted, fontSize: 15, lineHeight: 20, paddingHorizontal: 22, paddingBottom: 14 },
-  rail: { position: 'absolute', left: 14, width: 40, alignItems: 'center', pointerEvents: 'none' },
-  railLine: { position: 'absolute', top: 0, bottom: 0, width: 1.5, backgroundColor: colors.faint },
-  railIcon: { position: 'absolute' },
-  railDot: {
+  nextBadgeEnd: { backgroundColor: colors.red },
+  nextName: { flex: 1, fontSize: 17, fontWeight: '500', color: colors.ink },
+  nextDistance: { fontSize: 17, color: colors.muted, fontVariant: ['tabular-nums'] },
+  note: { fontSize: 15, lineHeight: 20, color: colors.dim, paddingLeft: 40 },
+  rail: { position: 'absolute', left: 18, width: 30, alignItems: 'center', pointerEvents: 'none' },
+  railTrack: { position: 'absolute', top: 0, bottom: 0, width: 5, borderRadius: 3, backgroundColor: colors.track },
+  railDone: { position: 'absolute', bottom: 0, width: 5, borderRadius: 3, backgroundColor: colors.red },
+  railStop: {
     position: 'absolute',
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: colors.blue,
-  },
-  mapButton: { position: 'absolute', padding: 6 },
-  eyeButton: { left: 16 },
-  followButton: { right: 20 },
-  bottomBar: {
-    position: 'absolute',
-    left: 10,
-    right: 10,
-    borderRadius: 26,
-    backgroundColor: colors.night,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingLeft: 10,
-    paddingRight: 8,
-    paddingVertical: 12,
-  },
-  stat: { flexGrow: 1, flexShrink: 1, alignItems: 'center', paddingHorizontal: 2 },
-  statValue: { fontSize: 23, fontWeight: '600', color: colors.nightText, fontVariant: ['tabular-nums'] },
-  statLabel: { fontSize: 15, color: colors.nightMuted, marginTop: 1 },
-  close: { marginLeft: 4 },
-  walker: { width: 60, height: 60, alignItems: 'center', justifyContent: 'center' },
-  endDot: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: colors.blue,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.ink,
     borderWidth: 2,
     borderColor: colors.paper,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
+  railStopPassed: { backgroundColor: colors.passed },
+  railWalker: {
+    position: 'absolute',
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: colors.red,
+    borderWidth: 3,
+    borderColor: colors.paper,
+  },
+  mapButton: { position: 'absolute', padding: 6 },
+  eyeButton: { left: 18 },
+  followButton: { right: 18 },
+  bottom: { position: 'absolute', left: 24, right: 24, bottom: 0 },
+  stats: { flexDirection: 'row' },
+  stat: { flex: 1, alignItems: 'center', paddingHorizontal: 2 },
+  statValue: { fontSize: 22, fontWeight: '600', color: colors.ink, letterSpacing: -0.3, fontVariant: ['tabular-nums'] },
+  statHighlight: { color: colors.red },
+  statLabel: { fontSize: 13, color: colors.muted, marginTop: 1 },
+  endButton: { marginTop: 14 },
+  walker: { width: 60, height: 60, alignItems: 'center', justifyContent: 'center' },
+  walkerHalo: { position: 'absolute', width: 56, height: 56, borderRadius: 28, backgroundColor: 'rgba(232, 25, 63, 0.14)' },
   arrived: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
     backgroundColor: colors.paper,
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
-    paddingTop: 24,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingTop: 30,
+    paddingHorizontal: 24,
     alignItems: 'center',
-    gap: 8,
+    boxShadow: '0px -6px 24px rgba(21, 20, 19, 0.08)',
   },
-  done: { alignSelf: 'stretch', marginHorizontal: 24, marginTop: 12 },
-  arrivedText: { fontSize: 17, color: colors.muted, paddingHorizontal: 32, textAlign: 'center' },
+  arrivedTitle: { fontSize: 34, fontWeight: '600', letterSpacing: -0.8, color: colors.ink, marginTop: 16 },
+  arrivedText: { fontSize: 16, lineHeight: 23, color: colors.dim, textAlign: 'center', marginTop: 8, paddingHorizontal: 8 },
+  done: { alignSelf: 'stretch', marginTop: 18 },
 });

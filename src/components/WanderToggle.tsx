@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
   },
   label: { fontSize: 15, fontWeight: '600', color: colors.ink },
   detail: { flexShrink: 1, fontSize: 14, color: colors.muted, fontVariant: ['tabular-nums'] },
-  highlight: { color: colors.blue, fontWeight: '600' },
+  highlight: { color: colors.red, fontWeight: '600' },
   track: {
     height: HEIGHT,
     flexDirection: 'row',

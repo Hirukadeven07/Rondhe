@@ -13,14 +13,14 @@ import {
   View,
   type TextInputInstance,
 } from 'react-native';
-import MapView, { Marker, Polyline } from 'react-native-maps';
+import MapView, { Polyline } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import InkButton from '@/components/InkButton';
 import Icon from '@/components/Icon';
 import WanderToggle from '@/components/WanderToggle';
 import Wordmark from '@/components/Wordmark';
-import MapPlaceMarker from '@/components/MapPlaceMarker';
+import MapPlaceMarker, { MapEndMarker } from '@/components/MapPlaceMarker';
 import { useCurrentLocation } from '@/hooks/useCurrentLocation';
 import { regionAround } from '@/lib/core';
 import { formatDistance, formatDuration } from '@/lib/format';
@@ -193,19 +193,19 @@ export default function PlanScreen() {
         onPress={() => focused && Keyboard.dismiss()}
       >
         {destination && start && !trip && (
-          <Polyline coordinates={[start, destination]} strokeColor={colors.blueSoft} strokeWidth={4} lineDashPattern={[8, 8]} />
+          <Polyline coordinates={[start, destination]} strokeColor={colors.muted} strokeWidth={3} lineDashPattern={[6, 8]} />
         )}
         {trip && (
-          <Polyline coordinates={trip.route.line} strokeColor={colors.blueSoft} strokeWidth={5} lineDashPattern={[10, 7]} />
+          <>
+            {/* A paper edge keeps the ink line clear of the streets under it. */}
+            <Polyline coordinates={trip.route.line} strokeColor={colors.paper} strokeWidth={10} />
+            <Polyline coordinates={trip.route.line} strokeColor={colors.ink} strokeWidth={4.5} />
+          </>
         )}
         {trip?.stops.map((stop) => (
           <MapPlaceMarker key={stop.id} coordinate={stop} kind={stop.kind} title={stop.name} />
         ))}
-        {destination && (
-          <Marker coordinate={destination} anchor={{ x: 0.5, y: 0.5 }} title={destination.name}>
-            <View style={styles.endDot} />
-          </Marker>
-        )}
+        {destination && <MapEndMarker coordinate={destination} title={destination.name} />}
       </MapView>
 
       {/* Washes the map toward paper, and fades it out under the text. */}
@@ -386,12 +386,4 @@ const styles = StyleSheet.create({
   mainButton: { marginHorizontal: 24 },
   recentre: { alignSelf: 'flex-end', marginRight: 24, marginBottom: 4, padding: 4 },
   status: { textAlign: 'center', fontSize: 16, color: colors.muted, paddingHorizontal: 32, marginTop: 6 },
-  endDot: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: colors.blue,
-    borderWidth: 2,
-    borderColor: colors.paper,
-  },
 });
