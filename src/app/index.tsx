@@ -1,0 +1,395 @@
+import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Keyboard,
+  KeyboardAvoidingView,
+  Linking,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type TextInputInstance,
+} from 'react-native';
+import MapView, { Marker, Polyline } from 'react-native-maps';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import HandButton from '@/components/HandButton';
+import HandText from '@/components/HandText';
+import Icon from '@/components/Icon';
+import LostSlider from '@/components/LostSlider';
+import MapPlaceMarker from '@/components/MapPlaceMarker';
+import { useCurrentLocation } from '@/hooks/useCurrentLocation';
+import { regionAround } from '@/lib/core';
+import { formatDistance, formatDuration } from '@/lib/format';
+import { FALLBACK_REGION, type Coordinate } from '@/lib/geo';
+import type { InterestingPlace } from '@/services/interesting';
+import { searchPlaces, type Place } from '@/services/places';
+import { findCandidates, planTrip, type Trip } from '@/services/trip';
+import { setTrip } from '@/state/trip';
+import { colors, WALKING_SPEED } from '@/theme';
+
+/** The outcome of one planning request, tagged with what was asked. */
+type PlanResult = { key: string; trip: Trip } | { key: string; error: string };
+
+const DEFAULT_LEVEL = 0.4;
+
+const tripSummary = (trip: Trip) => {
+  const time = formatDuration(trip.route.distance / WALKING_SPEED);
+  const things = trip.stops.length === 1 ? '1 nice thing' : `${trip.stops.length} nice things`;
+  return trip.stops.length === 0
+    ? `nothing nice on the way. straight there, ${time.value} ${time.unit}.`
+    : `${things} on the way · ${formatDistance(trip.route.distance)} · ${time.value} ${time.unit}`;
+};
+
+export default function PlanScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const map = useRef<MapView>(null);
+  const input = useRef<TextInputInstance>(null);
+  const location = useCurrentLocation();
+
+  const [query, setQuery] = useState('');
+  const [focused, setFocused] = useState(false);
+  const [found, setFound] = useState<{ query: string; places: Place[] }>({ query: '', places: [] });
+  const [destination, setDestination] = useState<Place | null>(null);
+  const [start, setStart] = useState<Coordinate | null>(null);
+  const [level, setLevel] = useState(DEFAULT_LEVEL);
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<PlanResult | null>(null);
+  const candidates = useRef<{ key: string; places: InterestingPlace[] } | null>(null);
+
+  // Results stay up after the keyboard goes, until a place is picked.
+  const searchText = destination ? '' : query.trim();
+  const results = searchText.length >= 2 && found.query === searchText ? found.places : [];
+
+  // What is being planned right now; a new key means a new plan is due.
+  const planKey =
+    destination && start
+      ? `${start.latitude},${start.longitude}|${destination.latitude},${destination.longitude}|${level}|${attempt}`
+      : null;
+  const plan =
+    planKey === null
+      ? ({ status: 'idle' } as const)
+      : result?.key !== planKey
+        ? ({ status: 'finding' } as const)
+        : 'trip' in result
+          ? ({ status: 'ready', trip: result.trip } as const)
+          : ({ status: 'failed', message: result.error } as const);
+
+  // Centre on the walker once we know where they are.
+  useEffect(() => {
+    if (location.coordinate) map.current?.animateToRegion(regionAround(location.coordinate), 600);
+  }, [location.coordinate]);
+
+  // Search as you type.
+  useEffect(() => {
+    if (searchText.length < 2) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      searchPlaces(searchText, location.coordinate, controller.signal)
+        .then((places) => setFound({ query: searchText, places }))
+        .catch(() => {
+          if (!controller.signal.aborted) setFound({ query: searchText, places: [] });
+        });
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [searchText, location.coordinate]);
+
+  // Plan the walk whenever the destination or the level changes.
+  useEffect(() => {
+    if (!planKey || !destination || !start) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const padding = { top: insets.top + 200, bottom: 320, left: 50, right: 50 };
+    map.current?.fitToCoordinates([start, destination], { edgePadding: padding, animated: true });
+
+    (async () => {
+      const placesKey = `${start.latitude},${start.longitude}|${destination.latitude},${destination.longitude}`;
+      if (candidates.current?.key !== placesKey) {
+        candidates.current = { key: placesKey, places: await findCandidates(start, destination, signal) };
+      }
+      const trip = await planTrip({ start, destination, level, candidates: candidates.current.places, signal });
+      if (signal.aborted) return;
+      setResult({ key: planKey, trip });
+      map.current?.fitToCoordinates(trip.route.line, { edgePadding: padding, animated: true });
+    })().catch((error: unknown) => {
+      if (signal.aborted) return;
+      console.warn(error);
+      setResult({ key: planKey, error: "couldn't plan that walk. tap to try again." });
+    });
+
+    return () => controller.abort();
+  }, [planKey, destination, start, level, insets.top]);
+
+  const choose = useCallback(
+    (place: Place) => {
+      setDestination(place);
+      setStart(location.coordinate);
+      setQuery(place.label);
+      setFocused(false);
+      Keyboard.dismiss();
+      input.current?.blur();
+    },
+    [location.coordinate],
+  );
+
+  const clear = () => {
+    setQuery('');
+    setDestination(null);
+    input.current?.focus();
+  };
+
+  const onChangeText = (text: string) => {
+    setQuery(text);
+    if (destination) setDestination(null);
+  };
+
+  const findTheWay = () => {
+    if (results[0]) choose(results[0]);
+    else input.current?.focus();
+  };
+
+  const startWandering = () => {
+    if (plan.status !== 'ready') return;
+    setTrip(plan.trip);
+    router.push('/walk');
+  };
+
+  const recentre = async () => {
+    const here = (await location.refresh()) ?? location.coordinate;
+    if (here) map.current?.animateToRegion(regionAround(here), 500);
+  };
+
+  const showResults = results.length > 0;
+  const trip = plan.status === 'ready' ? plan.trip : null;
+
+  let status: string | null = null;
+  if (location.status === 'denied') status = 'rondhe needs your location to plan a walk. tap to allow it.';
+  else if (plan.status === 'finding') status = 'finding nice things...';
+  else if (plan.status === 'failed') status = plan.message;
+  else if (trip) status = tripSummary(trip);
+
+  const onStatusPress = () => {
+    if (location.status === 'denied') Linking.openSettings();
+    else if (plan.status === 'failed') setAttempt((n) => n + 1);
+  };
+
+  return (
+    <View style={styles.screen}>
+      <MapView
+        ref={map}
+        style={StyleSheet.absoluteFill}
+        initialRegion={FALLBACK_REGION}
+        showsUserLocation={location.status === 'ready'}
+        showsCompass={false}
+        showsPointsOfInterests={false}
+        showsMyLocationButton={false}
+        toolbarEnabled={false}
+        pitchEnabled={false}
+        onPress={() => focused && Keyboard.dismiss()}
+      >
+        {destination && start && !trip && (
+          <Polyline coordinates={[start, destination]} strokeColor={colors.blueSoft} strokeWidth={4} lineDashPattern={[8, 8]} />
+        )}
+        {trip && (
+          <Polyline coordinates={trip.route.line} strokeColor={colors.blueSoft} strokeWidth={5} lineDashPattern={[10, 7]} />
+        )}
+        {trip?.stops.map((stop) => (
+          <MapPlaceMarker key={stop.id} coordinate={stop} kind={stop.kind} title={stop.name} />
+        ))}
+        {destination && (
+          <Marker coordinate={destination} anchor={{ x: 0.5, y: 0.5 }} title={destination.name}>
+            <View style={styles.endDot} />
+          </Marker>
+        )}
+      </MapView>
+
+      {/* Washes the map toward paper, and fades it out under the text. */}
+      <View style={[StyleSheet.absoluteFill, styles.wash]} />
+      <LinearGradient
+        colors={[colors.paper, 'rgba(253,251,240,0.92)', 'rgba(253,251,240,0)']}
+        locations={[0, 0.55, 1]}
+        style={[styles.topFade, { height: insets.top + (destination ? 230 : 190) }]}
+      />
+      <LinearGradient
+        colors={['rgba(253,251,240,0)', 'rgba(253,251,240,0.9)', 'rgba(253,251,240,0.96)']}
+        locations={[0, 0.45, 1]}
+        style={styles.bottomFade}
+      />
+
+      <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={[styles.header, { paddingTop: insets.top + 24 }]}>
+          <View style={styles.titleRow}>
+            <HandText size={34} weight={9}>
+              rondhe.
+            </HandText>
+            <Pressable
+              onPress={() => router.push('/suggest')}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityLabel="suggest a place"
+            >
+              <Icon name="plus" size={30} strokeWidth={1.6} />
+            </Pressable>
+          </View>
+
+          {destination && !focused && (
+            <View style={styles.field}>
+              <Icon name="locate" size={18} color={colors.ink} strokeWidth={2.2} />
+              <Text style={styles.fieldText}>current location</Text>
+            </View>
+          )}
+          <View style={styles.field}>
+            {destination && !focused ? (
+              // A picked place reads as text, cut short with an ellipsis; tap to change it.
+              <Pressable
+                style={styles.inputText}
+                onPress={() => setFocused(true)}
+                accessibilityRole="button"
+                accessibilityLabel={`to ${destination.label}. tap to change`}
+              >
+                <Text style={styles.fieldText} numberOfLines={1}>
+                  {destination.label}
+                </Text>
+              </Pressable>
+            ) : (
+              <TextInput
+                ref={input}
+                style={styles.input}
+                value={query}
+                onChangeText={onChangeText}
+                onFocus={() => setFocused(true)}
+                onBlur={() => setFocused(false)}
+                onSubmitEditing={findTheWay}
+                autoFocus={focused}
+                placeholder="where to?"
+                placeholderTextColor={colors.faint}
+                returnKeyType="search"
+                autoCorrect={false}
+                autoCapitalize="none"
+                selectionColor={colors.blue}
+                accessibilityLabel="where to?"
+              />
+            )}
+            {focused && query.length > 0 && (
+              <Pressable onPress={clear} hitSlop={10} accessibilityRole="button" accessibilityLabel="clear">
+                <Icon name="close" size={18} color={colors.muted} />
+              </Pressable>
+            )}
+          </View>
+
+          {showResults && (
+            <View style={styles.results}>
+              {results.map((place, i) => (
+                <Pressable
+                  key={`${place.label}-${i}`}
+                  onPress={() => choose(place)}
+                  style={({ pressed }) => [styles.result, i > 0 && styles.resultDivider, pressed && styles.pressed]}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.resultText} numberOfLines={1}>
+                    {place.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
+        </View>
+
+        <View style={styles.spacer} />
+
+        <View style={[styles.bottom, { paddingBottom: insets.bottom + 18 }]}>
+          <Pressable
+            onPress={recentre}
+            style={styles.recentre}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="show where I am"
+          >
+            <Icon name="locate" size={34} strokeWidth={1.5} />
+          </Pressable>
+
+          <LostSlider value={level} onChange={setLevel} />
+
+          {status && (
+            <Pressable onPress={onStatusPress} disabled={location.status !== 'denied' && plan.status !== 'failed'}>
+              <Text style={styles.status} numberOfLines={2}>
+                {status}
+              </Text>
+            </Pressable>
+          )}
+
+          {destination ? (
+            <HandButton
+              label="start wandering"
+              onPress={startWandering}
+              dimmed={plan.status !== 'ready'}
+              seed={7}
+              icon={<Icon name="arrowUp" size={26} color={colors.blue} strokeWidth={2} />}
+            />
+          ) : (
+            <HandButton
+              label="find the way"
+              onPress={findTheWay}
+              icon={<Icon name="search" size={26} color={colors.blue} strokeWidth={2.1} />}
+            />
+          )}
+        </View>
+      </KeyboardAvoidingView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.paper },
+  wash: { backgroundColor: 'rgba(253, 251, 240, 0.28)', pointerEvents: 'none' },
+  topFade: { position: 'absolute', top: 0, left: 0, right: 0, pointerEvents: 'none' },
+  bottomFade: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 360, pointerEvents: 'none' },
+  overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, pointerEvents: 'box-none' },
+  header: { paddingHorizontal: 24 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
+  field: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderBottomWidth: 2,
+    borderBottomColor: colors.line,
+    minHeight: 52,
+  },
+  fieldText: { fontSize: 20, color: colors.ink },
+  input: { flex: 1, fontSize: 20, color: colors.ink, paddingVertical: 12 },
+  inputText: { flex: 1, paddingVertical: 12 },
+  results: {
+    marginTop: 14,
+    borderRadius: 14,
+    backgroundColor: colors.card,
+    paddingHorizontal: 18,
+    shadowColor: '#000',
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
+  },
+  result: { paddingVertical: 14 },
+  resultDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.faint },
+  resultText: { fontSize: 17, color: colors.ink },
+  pressed: { opacity: 0.5 },
+  spacer: { flex: 1, pointerEvents: 'none' },
+  bottom: { gap: 6, pointerEvents: 'box-none' },
+  recentre: { alignSelf: 'flex-end', marginRight: 24, marginBottom: 4, padding: 4 },
+  status: { textAlign: 'center', fontSize: 16, color: colors.muted, paddingHorizontal: 32, marginTop: 6 },
+  endDot: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: colors.blue,
+    borderWidth: 2,
+    borderColor: colors.paper,
+  },
+});
