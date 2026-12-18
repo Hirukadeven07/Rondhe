@@ -17,31 +17,29 @@ import MapView, { Marker, Polyline } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import HandButton from '@/components/HandButton';
-import HandText from '@/components/HandText';
 import Icon from '@/components/Icon';
-import LostSlider from '@/components/LostSlider';
+import WanderToggle from '@/components/WanderToggle';
+import Wordmark from '@/components/Wordmark';
 import MapPlaceMarker from '@/components/MapPlaceMarker';
 import { useCurrentLocation } from '@/hooks/useCurrentLocation';
 import { regionAround } from '@/lib/core';
 import { formatDistance, formatDuration } from '@/lib/format';
 import { FALLBACK_REGION, type Coordinate } from '@/lib/geo';
+import { DEFAULT_WANDER_LEVEL, wanderDetail } from '@/lib/wanderStops';
 import type { InterestingPlace } from '@/services/interesting';
 import { searchPlaces, type Place } from '@/services/places';
-import { findCandidates, planTrip, type Trip } from '@/services/trip';
+import { findCandidates, planTrip, wanderMinutes, type Trip } from '@/services/trip';
 import { setTrip } from '@/state/trip';
 import { colors, WALKING_SPEED } from '@/theme';
 
 /** The outcome of one planning request, tagged with what was asked. */
 type PlanResult = { key: string; trip: Trip } | { key: string; error: string };
 
-const DEFAULT_LEVEL = 0.4;
-
 const tripSummary = (trip: Trip) => {
   const time = formatDuration(trip.route.distance / WALKING_SPEED);
-  const things = trip.stops.length === 1 ? '1 nice thing' : `${trip.stops.length} nice things`;
   return trip.stops.length === 0
     ? `nothing nice on the way. straight there, ${time.value} ${time.unit}.`
-    : `${things} on the way · ${formatDistance(trip.route.distance)} · ${time.value} ${time.unit}`;
+    : `${formatDistance(trip.route.distance)} · ${time.value} ${time.unit} in all`;
 };
 
 export default function PlanScreen() {
@@ -56,7 +54,7 @@ export default function PlanScreen() {
   const [found, setFound] = useState<{ query: string; places: Place[] }>({ query: '', places: [] });
   const [destination, setDestination] = useState<Place | null>(null);
   const [start, setStart] = useState<Coordinate | null>(null);
-  const [level, setLevel] = useState(DEFAULT_LEVEL);
+  const [level, setLevel] = useState(DEFAULT_WANDER_LEVEL);
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<PlanResult | null>(null);
   const candidates = useRef<{ key: string; places: InterestingPlace[] } | null>(null);
@@ -226,9 +224,7 @@ export default function PlanScreen() {
       <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={[styles.header, { paddingTop: insets.top + 24 }]}>
           <View style={styles.titleRow}>
-            <HandText size={34} weight={9}>
-              rondhe.
-            </HandText>
+            <Wordmark height={62} />
             <Pressable
               onPress={() => router.push('/suggest')}
               hitSlop={12}
@@ -315,7 +311,11 @@ export default function PlanScreen() {
             <Icon name="locate" size={34} strokeWidth={1.5} />
           </Pressable>
 
-          <LostSlider value={level} onChange={setLevel} />
+          <WanderToggle
+            value={level}
+            onChange={setLevel}
+            detail={wanderDetail(level, trip ? { minutes: wanderMinutes(trip), stops: trip.stops.length } : undefined)}
+          />
 
           {status && (
             <Pressable onPress={onStatusPress} disabled={location.status !== 'denied' && plan.status !== 'failed'}>

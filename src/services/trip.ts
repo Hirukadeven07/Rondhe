@@ -3,6 +3,7 @@
 
 import { planWander } from '@/lib/core';
 import { distanceMeters, type Coordinate } from '@/lib/geo';
+import { WALKING_SPEED } from '@/theme';
 
 import { boundsAround, findInterestingPlaces, inBounds, searchMargin, type InterestingPlace } from './interesting';
 import type { Place } from './places';
@@ -19,6 +20,10 @@ export type Trip = {
   /** Length of the plain walking route, without stops, in metres. */
   directDistance: number;
 };
+
+/** Minutes the stops add to the walk, compared with going straight there. */
+export const wanderMinutes = (trip: Pick<Trip, 'route' | 'directDistance'>) =>
+  Math.max(0, Math.round((trip.route.distance - trip.directDistance) / WALKING_SPEED / 60));
 
 /** Merges places closer than 30 m that share a name, keeping the heavier. */
 export function dedupePlaces(places: InterestingPlace[]): InterestingPlace[] {

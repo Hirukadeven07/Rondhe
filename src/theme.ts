@@ -5,6 +5,10 @@ export const colors = {
   ink: '#151413',
   muted: '#8A867E',
   faint: '#C9C5BA',
+  /** Unpicked words on a toggle: darker than muted, so they still read on the track. */
+  dim: '#6F6B62',
+  /** A toggle's track, a shade under the paper. */
+  track: '#E9E5D8',
   line: '#24221F',
   blue: '#2A3BD4',
   blueSoft: 'rgba(42, 59, 212, 0.45)',

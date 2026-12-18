@@ -16,7 +16,7 @@ import type { Coordinate } from '@/lib/geo';
 import { progressAlong } from '@/lib/route';
 import type { Maneuver } from '@/services/routing';
 import { fetchWalkingRoute } from '@/services/routing';
-import type { Trip } from '@/services/trip';
+import { wanderMinutes, type Trip } from '@/services/trip';
 import { walkView } from '@/services/walk';
 import { setTrip, useTrip } from '@/state/trip';
 import { colors, WALKING_SPEED } from '@/theme';
@@ -60,9 +60,7 @@ function Walk({ trip }: { trip: Trip }) {
   const [now, setNow] = useState(() => new Date());
   const [rerouting, setRerouting] = useState(false);
   // Fixed at the start: a re-plan from mid-walk would skew it.
-  const [wanderMinutes] = useState(() =>
-    Math.max(0, Math.round((trip.route.distance - trip.directDistance) / WALKING_SPEED / 60)),
-  );
+  const [wanderMins] = useState(() => wanderMinutes(trip));
 
   // Read by the location callback, which outlives any one render.
   const latestTrip = useRef(trip);
@@ -277,7 +275,7 @@ function Walk({ trip }: { trip: Trip }) {
         <View style={[styles.bottomBar, { bottom: insets.bottom + 10 }]}>
           <Stat value={formatClock(now, view.remaining / WALKING_SPEED)} label="arrival" />
           <Stat value={remainingTime.value} label={remainingTime.unit} />
-          <Stat value={`+${wanderMinutes}`} label="wander" />
+          <Stat value={`+${wanderMins}`} label="wander" />
           <Stat value={formatDistance(view.remaining)} label="left" />
           <Pressable onPress={stop} style={styles.close} hitSlop={8} accessibilityRole="button" accessibilityLabel="stop wandering">
             <CloseCircle />
