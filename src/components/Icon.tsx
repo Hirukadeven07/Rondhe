@@ -8,7 +8,7 @@ import { colors } from '@/theme';
 // kinds of stop are clean lines, each with one detail that can take an accent.
 
 const PATHS = {
-  plus: ['M12 3.5 C12 9 12.1 15 12.3 20.5', 'M3.5 12.3 C9 11.9 15 11.8 20.5 12'],
+  plus: ['M12 4.5v15', 'M4.5 12h15'],
   close: ['M5 5 C10 10 14 14 19 19.2', 'M19 5 C14 10 10 14 4.8 19'],
   locate: ['M21 3 L3.2 10.6 L11 12.9 L13.3 20.8 Z'],
   search: ['M10 3.5 C5.5 3.5 3.4 7 3.6 10.2 C3.9 14 7 16.4 10.4 16.2 C14 16 16.5 13 16.3 9.6 C16 6 13.4 3.5 10 3.5', 'M15 15 C17 17 18.6 18.7 20.6 20.8'],
