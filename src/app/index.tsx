@@ -227,11 +227,12 @@ export default function PlanScreen() {
             <Wordmark height={62} />
             <Pressable
               onPress={() => router.push('/suggest')}
-              hitSlop={12}
+              hitSlop={10}
               accessibilityRole="button"
               accessibilityLabel="suggest a place"
+              style={({ pressed }) => [styles.suggest, pressed && styles.suggestPressed]}
             >
-              <Icon name="plus" size={30} strokeWidth={1.6} />
+              <Icon name="plus" size={22} color={colors.paper} strokeWidth={2.4} />
             </Pressable>
           </View>
 
@@ -355,6 +356,16 @@ const styles = StyleSheet.create({
   overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, pointerEvents: 'box-none' },
   header: { paddingHorizontal: 24 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
+  // An ink rounded square, like the stop markers on the map.
+  suggest: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: colors.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  suggestPressed: { backgroundColor: colors.red, transform: [{ scale: 0.94 }] },
   field: {
     flexDirection: 'row',
     alignItems: 'center',
