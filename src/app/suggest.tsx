@@ -20,6 +20,7 @@ import {
   type TextInputInstance,
 } from 'react-native';
 import MapView, { type Region } from 'react-native-maps';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { WORDMARK_INK } from '@/brand/wordmark';
@@ -322,7 +323,11 @@ export default function SuggestScreen() {
                   { transform: [{ translateY: anim.lift.interpolate({ inputRange: [0, 1], outputRange: [0, -10] }) }] },
                 ]}
               >
-                <Icon name="pin" size={54} color={colors.blue} strokeWidth={2} />
+                {/* A red head on an ink stem; it lifts off its shadow while the map moves. */}
+                <Svg width={34} height={54} viewBox="0 0 34 54">
+                  <Path d="M17 26v26" stroke={colors.ink} strokeWidth={3} strokeLinecap="round" />
+                  <Circle cx={17} cy={15} r={12} fill={colors.red} stroke={colors.paper} strokeWidth={3} />
+                </Svg>
               </Animated.View>
             </View>
             {location.coordinate && (
@@ -561,7 +566,7 @@ const styles = StyleSheet.create({
 
   map: { flex: 1, maxHeight: 360, minHeight: 180, borderRadius: 24, overflow: 'hidden', backgroundColor: colors.track },
   pinSpot: { position: 'absolute', left: '50%', top: '50%', width: 0, height: 0, pointerEvents: 'none' },
-  pin: { position: 'absolute', left: -27, top: -50 },
+  pin: { position: 'absolute', left: -17, top: -52 },
   pinShadow: {
     position: 'absolute',
     left: -6,

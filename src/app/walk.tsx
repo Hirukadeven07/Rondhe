@@ -245,7 +245,7 @@ function Walk({ trip }: { trip: Trip }) {
         <View style={styles.rule} />
         <View style={styles.nextRow}>
           <View style={[styles.nextBadge, !nextStop && styles.nextBadgeEnd]}>
-            <Icon name={nextStop ? KIND_ICON[nextStop.kind] : 'arrive'} size={15} color={colors.paper} strokeWidth={2.2} />
+            <Icon name={nextStop ? KIND_ICON[nextStop.kind] : 'arrive'} size={16} color={colors.paper} strokeWidth={2.1} accent={colors.red} />
           </View>
           <Text style={styles.nextName} numberOfLines={1}>
             {nextStop ? nextStop.name : trip.destination.name}
@@ -359,7 +359,13 @@ function ProgressRail({ trip, along, top }: { trip: Trip; along: number; top: nu
           key={place.id}
           style={[styles.railStop, { top: y(trip.route.legEnds[i] ?? 0) - 12 }, trip.route.legEnds[i] < along && styles.railStopPassed]}
         >
-          <Icon name={KIND_ICON[place.kind]} size={13} color={colors.paper} strokeWidth={2.3} />
+          <Icon
+            name={KIND_ICON[place.kind]}
+            size={14}
+            color={colors.paper}
+            strokeWidth={2.2}
+            accent={trip.route.legEnds[i] < along ? undefined : colors.red}
+          />
         </View>
       ))}
       <View style={[styles.railWalker, { top: y(along) - 9 }]} />
@@ -390,7 +396,7 @@ const styles = StyleSheet.create({
   nextBadge: {
     width: 28,
     height: 28,
-    borderRadius: 14,
+    borderRadius: 8,
     backgroundColor: colors.ink,
     alignItems: 'center',
     justifyContent: 'center',
@@ -406,7 +412,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: 24,
     height: 24,
-    borderRadius: 12,
+    borderRadius: 7,
     backgroundColor: colors.ink,
     borderWidth: 2,
     borderColor: colors.paper,
