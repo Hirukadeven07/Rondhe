@@ -85,9 +85,12 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-ios-sim
+      # The same script EAS Build runs before an iOS build, so this job
+      # also proves that path: rustup plus the iOS targets.
+      - name: Install Rust the way EAS Build does
+        run: npm run eas-build-pre-install
+        env:
+          EAS_BUILD_PLATFORM: ios
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
@@ -170,6 +173,29 @@ jobs:
 
           xcrun simctl spawn "$udid" log show --last 5m --style compact --predicate 'process == "Rondhe"' > "$out/app.log" || true
           echo "The app is running on $(xcrun simctl list devices | grep "$udid" | sed 's/ (.*//;s/^ *//')"
+
+      # Readable from the job log alone, without downloading the artifact:
+      # what the app logged, and small JPEG copies of the screenshots
+      # (base64, between BEGIN/END lines).
+      - name: Show the app log and screenshots
+        if: always()
+        run: |
+          out="$RUNNER_TEMP/ios-launch"
+          if [ -f "$out/app.log" ]; then
+            echo "::group::App log (errors, warnings and JS)"
+            grep -iE 'error|warn|fault|ReactNativeJS|exception' "$out/app.log" | tail -n 200 || echo "(nothing)"
+            echo "::endgroup::"
+          fi
+          for png in "$out"/*.png; do
+            [ -f "$png" ] || continue
+            jpg="${png%.png}.jpg"
+            sips -s format jpeg -s formatOptions 55 --resampleWidth 480 "$png" --out "$jpg" > /dev/null
+            echo "::group::$(basename "$jpg") (base64)"
+            echo "BEGIN $(basename "$jpg")"
+            base64 -i "$jpg" | fold -w 120
+            echo "END $(basename "$jpg")"
+            echo "::endgroup::"
+          done
 
       - name: Keep the screenshots and logs
         if: always()
