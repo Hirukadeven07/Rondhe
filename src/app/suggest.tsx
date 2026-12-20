@@ -49,6 +49,13 @@ export default function SuggestScreen() {
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   const keyboardShown = useKeyboardShown();
+  // On iOS this screen is a sheet that starts below the top of the screen.
+  // KeyboardAvoidingView compares the sheet's own frame with the keyboard's
+  // place on the screen, so without the sheet's top offset it lifts the
+  // content too little and the keyboard covers "next". The sheet reaches
+  // the bottom of the screen, so the offset is the height it lacks.
+  const [sheetHeight, setSheetHeight] = useState(window.height);
+  const keyboardOffset = Platform.OS === 'ios' ? Math.max(0, window.height - sheetHeight) : 0;
   const location = useCurrentLocation();
   const map = useRef<MapView>(null);
   const whatInput = useRef<TextInputInstance>(null);
@@ -421,7 +428,14 @@ export default function SuggestScreen() {
   ];
 
   return (
-    <KeyboardAvoidingView style={styles.screen} behavior="padding">
+    <KeyboardAvoidingView
+      style={styles.screen}
+      behavior="padding"
+      keyboardVerticalOffset={keyboardOffset}
+      onLayout={(e) => {
+        if (!keyboardShown) setSheetHeight(e.nativeEvent.layout.height);
+      }}
+    >
       <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
         <Pressable
           style={styles.close}
