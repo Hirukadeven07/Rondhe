@@ -18,7 +18,6 @@ import {
   View,
   useWindowDimensions,
   type TextInputInstance,
-  type ViewInstance,
 } from 'react-native';
 import MapView, { type Region } from 'react-native-maps';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -52,10 +51,9 @@ export default function SuggestScreen() {
   const window = useWindowDimensions();
   const keyboardShown = useKeyboardShown();
   // On iOS this screen is a sheet that starts below the top of the screen,
-  // and the keyboard comes up as it opens. KeyboardAvoidingView misjudges
-  // both, so iOS leaves room measured from the sheet's place in the window.
-  const screen = useRef<ViewInstance>(null);
-  const keyboardRoom = useKeyboardOverlap(screen);
+  // which KeyboardAvoidingView cannot see, so the keyboard covered "next".
+  // The sheet reaches the bottom, so iOS leaves room for the whole keyboard.
+  const keyboardRoom = useKeyboardOverlap();
   const location = useCurrentLocation();
   const map = useRef<MapView>(null);
   const whatInput = useRef<TextInputInstance>(null);
@@ -428,7 +426,7 @@ export default function SuggestScreen() {
   ];
 
   return (
-    <View ref={screen} style={styles.screen} onLayout={keyboardRoom.onLayout}>
+    <View style={styles.screen}>
       <KeyboardAvoidingView style={styles.fill} behavior="padding" enabled={Platform.OS !== 'ios'}>
         <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
           <Pressable
@@ -493,7 +491,7 @@ export default function SuggestScreen() {
             accessibilityHint={last ? 'saves the place so walks can pass it' : undefined}
           />
         </View>
-        <View style={{ height: keyboardRoom.overlap }} />
+        <View style={{ height: keyboardRoom }} />
       </KeyboardAvoidingView>
     </View>
   );
