@@ -1,88 +1,57 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import { Keyboard, LayoutAnimation, Platform, type KeyboardEvent, type ViewInstance } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Dimensions, Keyboard, LayoutAnimation, Platform, type KeyboardEvent } from 'react-native';
 
 /**
- * How much of a view the keyboard covers, in points, from the view's place
- * in the window and the top of the keyboard. With no measurement (the view
- * has not been laid out yet) the whole keyboard is taken to cover it, which
- * is true of a view that reaches the bottom of the screen.
+ * How much of a view that reaches the bottom of the screen the keyboard
+ * covers: all of it when the keyboard is docked at the bottom, none when it
+ * floats or is split (on iPad).
  */
-export function keyboardOverlap(
-  view: { y: number; height: number } | null,
-  keyboard: { screenY: number; height: number },
-): number {
-  if (!view || view.height <= 0) return keyboard.height;
-  return Math.max(0, Math.round(view.y + view.height - keyboard.screenY));
+export function keyboardOverlap(keyboard: { screenY: number; height: number }, screenHeight: number): number {
+  const docked = keyboard.height > 0 && keyboard.screenY + keyboard.height >= screenHeight - 1;
+  return docked ? Math.round(keyboard.height) : 0;
+}
+
+function animateLike(event: KeyboardEvent) {
+  if (!event.duration) return;
+  const duration = Math.max(event.duration, 10);
+  LayoutAnimation.configureNext({ duration, update: { duration, type: LayoutAnimation.Types.keyboard } });
 }
 
 /**
- * On iOS, the room to leave at the bottom of a view so the keyboard does
- * not cover it. Unlike KeyboardAvoidingView it measures where the view is
- * in the window, so it is right for a view in a sheet that starts below the
- * top of the screen, even when the keyboard comes up as the sheet opens.
- * Always 0 elsewhere: Android keeps KeyboardAvoidingView.
+ * On iOS, the room to leave at the bottom of a screen that reaches the
+ * bottom of the display, such as a sheet, so the keyboard does not cover it.
  *
- * Pass `onLayout` to the view so the room follows it if it moves.
+ * KeyboardAvoidingView compares the view's layout with the keyboard's place
+ * on the screen, but layout (and measureInWindow, which reads the same
+ * layout) starts at the top of the sheet, not of the screen: in a sheet it
+ * leaves too little room and the keyboard covers the bottom. The keyboard's
+ * own height has no such offset.
+ *
+ * Always 0 elsewhere: Android keeps KeyboardAvoidingView.
  */
-export function useKeyboardOverlap(ref: RefObject<ViewInstance | null>) {
-  const [overlap, setOverlap] = useState(0);
-  const keyboard = useRef<KeyboardEvent | null>(null);
-
-  const update = useCallback(
-    (animate: boolean) => {
-      const event = keyboard.current;
-      const view = ref.current;
-      if (!event || !view) return;
-      view.measureInWindow((_x, y, _width, height) => {
-        const next = keyboardOverlap({ y, height }, event.endCoordinates);
-        if (animate && event.duration) {
-          LayoutAnimation.configureNext({
-            duration: Math.max(event.duration, 10),
-            update: {
-              duration: Math.max(event.duration, 10),
-              type: LayoutAnimation.Types.keyboard,
-            },
-          });
-        }
-        setOverlap(next);
-      });
-    },
-    [ref],
-  );
+export function useKeyboardOverlap() {
+  // The keyboard may already be up, for a field that took focus as the
+  // screen opened.
+  const [overlap, setOverlap] = useState(() => {
+    const metrics = Platform.OS === 'ios' && Keyboard.isVisible() ? Keyboard.metrics() : undefined;
+    return metrics ? keyboardOverlap(metrics, Dimensions.get('screen').height) : 0;
+  });
 
   useEffect(() => {
     if (Platform.OS !== 'ios') return;
     const show = Keyboard.addListener('keyboardWillShow', (event) => {
-      keyboard.current = event;
-      update(true);
-    });
-    // Measure again once the keyboard is up, in case the first measurement
-    // was taken while the sheet was still sliding into place.
-    const shown = Keyboard.addListener('keyboardDidShow', (event) => {
-      keyboard.current = event;
-      update(false);
+      animateLike(event);
+      setOverlap(keyboardOverlap(event.endCoordinates, Dimensions.get('screen').height));
     });
     const hide = Keyboard.addListener('keyboardWillHide', (event) => {
-      keyboard.current = null;
-      if (event.duration) {
-        LayoutAnimation.configureNext({
-          duration: Math.max(event.duration, 10),
-          update: {
-            duration: Math.max(event.duration, 10),
-            type: LayoutAnimation.Types.keyboard,
-          },
-        });
-      }
+      animateLike(event);
       setOverlap(0);
     });
     return () => {
       show.remove();
-      shown.remove();
       hide.remove();
     };
-  }, [update]);
+  }, []);
 
-  const onLayout = useCallback(() => update(false), [update]);
-
-  return { overlap, onLayout };
+  return overlap;
 }
