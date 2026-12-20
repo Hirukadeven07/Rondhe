@@ -64,6 +64,8 @@ The app reaches Rust through the local Expo module in `modules/rondhe-core` (aut
 Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
 Docs: https://docs.expo.dev/eas/index.md
 
+Profiles in `eas.json`: `development` (with the dev client, for devices), `preview` (internal distribution, no dev tools), `production` (for the stores; the build number is kept and increased on Expo's servers), and `development-simulator` / `preview-simulator` for the iOS Simulator. Before the first iOS build for a device or the App Store, set `ios.bundleIdentifier` in `app.json` to an identifier you own.
+
 ## Rules
 
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
