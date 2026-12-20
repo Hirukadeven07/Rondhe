@@ -76,13 +76,17 @@ export default function SuggestScreen() {
   const moved = useRef(false);
   const dragging = useRef(false);
 
-  // Defaults to where you're standing, until you say otherwise.
+  // Defaults to where you're standing, until you say otherwise. The camera
+  // moves once the map is ready: Apple Maps ignores a move before that.
+  const [mapReady, setMapReady] = useState(false);
   useEffect(() => {
-    if (location.coordinate && !moved.current) {
-      setPin(location.coordinate);
+    if (location.coordinate && !moved.current) setPin(location.coordinate);
+  }, [location.coordinate]);
+  useEffect(() => {
+    if (mapReady && location.coordinate && !moved.current) {
       map.current?.animateToRegion(regionAround(location.coordinate, PIN_REGION_DELTA), 400);
     }
-  }, [location.coordinate]);
+  }, [mapReady, location.coordinate]);
 
   // Name the street under the pin.
   useEffect(() => {
@@ -297,6 +301,7 @@ export default function SuggestScreen() {
               ref={map}
               style={StyleSheet.absoluteFill}
               initialRegion={regionAround(FALLBACK_REGION, PIN_REGION_DELTA)}
+              onMapReady={() => setMapReady(true)}
               showsCompass={false}
               pitchEnabled={false}
               toolbarEnabled={false}
