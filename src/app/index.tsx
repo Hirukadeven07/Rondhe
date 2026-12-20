@@ -77,10 +77,13 @@ export default function PlanScreen() {
           ? ({ status: 'ready', trip: result.trip } as const)
           : ({ status: 'failed', message: result.error } as const);
 
-  // Centre on the walker once we know where they are.
+  // Centre on the walker once we know where they are and the map can move.
+  // Apple Maps ignores a camera move before the map is ready, and a cached
+  // fix often arrives first.
+  const [mapReady, setMapReady] = useState(false);
   useEffect(() => {
-    if (location.coordinate) map.current?.animateToRegion(regionAround(location.coordinate), 600);
-  }, [location.coordinate]);
+    if (mapReady && location.coordinate) map.current?.animateToRegion(regionAround(location.coordinate), 600);
+  }, [mapReady, location.coordinate]);
 
   // Search as you type.
   useEffect(() => {
@@ -184,6 +187,7 @@ export default function PlanScreen() {
         ref={map}
         style={StyleSheet.absoluteFill}
         initialRegion={FALLBACK_REGION}
+        onMapReady={() => setMapReady(true)}
         showsUserLocation={location.status === 'ready'}
         showsCompass={false}
         showsPointsOfInterests={false}
