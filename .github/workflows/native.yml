@@ -165,13 +165,20 @@ jobs:
           running || fail "The app quit within 30 s of launch."
           xcrun simctl io "$udid" screenshot "$out/1-home.png"
 
-          # The suggest screen, through the app's URL scheme.
-          xcrun simctl openurl "$udid" "rondhe://suggest"
-          sleep 8
-          running || fail "The app quit after opening rondhe://suggest."
-          xcrun simctl io "$udid" screenshot "$out/2-suggest.png"
+          # Move a little, as a walker would, so a location request that is
+          # waiting for a fix gets one.
+          xcrun simctl location "$udid" set 6.9275,79.8615
+          sleep 15
+          running || fail "The app quit after a location update."
+          xcrun simctl io "$udid" screenshot "$out/2-home-after-move.png"
+          # (Opening rondhe://suggest from here stops at iOS's "Open in
+          # Rondhe?" prompt, which nothing can tap, so it isn't checked.)
 
           xcrun simctl spawn "$udid" log show --last 5m --style compact --predicate 'process == "Rondhe"' > "$out/app.log" || true
+          # What Core Location did for the app: authorization and fixes.
+          xcrun simctl spawn "$udid" log show --last 5m --style compact \
+            --predicate 'process == "locationd" OR subsystem BEGINSWITH "com.apple.locationd" OR subsystem == "com.apple.CoreLocation"' \
+            | grep -iE 'rondhe|authoriz' > "$out/location.log" || true
           echo "The app is running on $(xcrun simctl list devices | grep "$udid" | sed 's/ (.*//;s/^ *//')"
 
       # Readable from the job log alone, without downloading the artifact:
@@ -184,6 +191,11 @@ jobs:
           if [ -f "$out/app.log" ]; then
             echo "::group::App log (errors, warnings and JS)"
             grep -iE 'error|warn|fault|ReactNativeJS|exception' "$out/app.log" | tail -n 200 || echo "(nothing)"
+            echo "::endgroup::"
+          fi
+          if [ -f "$out/location.log" ]; then
+            echo "::group::Core Location log for the app"
+            tail -n 120 "$out/location.log"
             echo "::endgroup::"
           fi
           for png in "$out"/*.png; do
