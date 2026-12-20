@@ -99,9 +99,10 @@ appId: com.anonymous.rondhe
 - takeScreenshot: 09-suggest-what-typed
 - tapOn: "next"
 - extendedWaitUntil:
-    visible: "start typing…"
+    visible: "2 of 4"
     timeout: 15000
-- tapOn: "start typing…"
+- waitForAnimationToEnd:
+    timeout: 8000
 - inputText: "the tiles were laid by hand in 1914 and nobody looks down"
 - hideKeyboard
 - tapOn: "hidden"
