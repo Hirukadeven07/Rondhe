@@ -104,8 +104,6 @@ appId: com.anonymous.rondhe
 - waitForAnimationToEnd:
     timeout: 8000
 - inputText: "the tiles were laid by hand in 1914 and nobody looks down"
-- hideKeyboard
-- tapOn: "hidden"
 - takeScreenshot: 10-suggest-why
 - tapOn: "next"
 - extendedWaitUntil:
