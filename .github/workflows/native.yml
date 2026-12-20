@@ -76,9 +76,9 @@ jobs:
           unzip -l "$apk" | grep 'lib/arm64-v8a/librondhe_ffi.so'
 
   ios:
-    name: iOS app with the Rust core (simulator build)
+    name: iOS app with the Rust core (simulator build and launch)
     runs-on: macos-latest
-    timeout-minutes: 90
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -94,11 +94,12 @@ jobs:
       - run: npm ci
       - name: Generate the native project and install pods
         run: npx expo prebuild --platform ios
-      - name: Build for the simulator (arm64 only, for speed)
+      # Release, so the JS bundle is embedded and the app starts without Metro.
+      - name: Build for the simulator (Release, arm64 only, for speed)
         run: |
           xcodebuild build \
             -workspace ios/Rondhe.xcworkspace -scheme Rondhe \
-            -configuration Debug -sdk iphonesimulator \
+            -configuration Release -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/dd" \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO \
@@ -121,3 +122,59 @@ jobs:
           find "$app" -maxdepth 1 -type f \( -name 'Rondhe' -o -name '*.dylib' \) -exec nm {} + 2>/dev/null \
             | grep -q '_rondhe_region_around'
           echo "rondhe_region_around is linked into $app"
+
+      - name: Launch the app on a simulator
+        run: |
+          app=$(find "$RUNNER_TEMP/dd/Build/Products" -maxdepth 2 -name 'Rondhe.app' | head -1)
+          bid=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
+          out="$RUNNER_TEMP/ios-launch"
+          mkdir -p "$out"
+
+          # The newest iOS runtime's first iPhone.
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          version = lambda k: [int(x) for x in k.split("iOS-")[1].split("-")]
+          for runtime in sorted((k for k in devices if ".iOS-" in k), key=version, reverse=True):
+              for d in devices[runtime]:
+                  if d.get("isAvailable") and d["name"].startswith("iPhone"):
+                      print(d["udid"]); sys.exit()
+          sys.exit("no iPhone simulator")
+          ')
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b > /dev/null
+
+          xcrun simctl install "$udid" "$app"
+          # Skip the location prompt and stand somewhere with streets (Colombo).
+          xcrun simctl privacy "$udid" grant location "$bid"
+          xcrun simctl location "$udid" set 6.9271,79.8612
+
+          running() { xcrun simctl spawn "$udid" launchctl list | grep -q "UIKitApplication:$bid"; }
+          fail() {
+            echo "::error::$1"
+            xcrun simctl spawn "$udid" log show --last 5m --style compact --predicate 'process == "Rondhe"' | tail -n 120 || true
+            cp ~/Library/Logs/DiagnosticReports/Rondhe* "$out/" 2>/dev/null || true
+            exit 1
+          }
+
+          xcrun simctl launch "$udid" "$bid"
+          sleep 30
+          running || fail "The app quit within 30 s of launch."
+          xcrun simctl io "$udid" screenshot "$out/1-home.png"
+
+          # The suggest screen, through the app's URL scheme.
+          xcrun simctl openurl "$udid" "rondhe://suggest"
+          sleep 8
+          running || fail "The app quit after opening rondhe://suggest."
+          xcrun simctl io "$udid" screenshot "$out/2-suggest.png"
+
+          xcrun simctl spawn "$udid" log show --last 5m --style compact --predicate 'process == "Rondhe"' > "$out/app.log" || true
+          echo "The app is running on $(xcrun simctl list devices | grep "$udid" | sed 's/ (.*//;s/^ *//')"
+
+      - name: Keep the screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-launch
+          path: ${{ runner.temp }}/ios-launch
+          if-no-files-found: ignore
