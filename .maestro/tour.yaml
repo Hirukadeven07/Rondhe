@@ -32,13 +32,18 @@ appId: com.anonymous.rondhe
 - extendedWaitUntil:
     visible: "start wandering"
     timeout: 90000
+- extendedWaitUntil:
+    notVisible: "(?i)finding nice things.*"
+    timeout: 150000
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: 03-preview
-- tapOn: "a lot"
+# The wander toggle is one accessible control, so tap "a lot" by position.
+- tapOn:
+    point: "60%,80%"
 - extendedWaitUntil:
-    visible: "start wandering"
-    timeout: 90000
+    notVisible: "(?i)finding nice things.*"
+    timeout: 150000
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: 04-preview-a-lot
