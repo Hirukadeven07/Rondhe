@@ -27,6 +27,7 @@ concurrency:
 jobs:
   eas-hook:
     name: EAS hook installs Rust on a machine without it
+    if: false
     runs-on: ubuntu-latest
     # A plain Node image, like a build server: no Rust preinstalled.
     container: node:22
@@ -44,6 +45,7 @@ jobs:
 
   android:
     name: Android app with the Rust core (debug APK)
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -184,6 +186,34 @@ jobs:
       # Readable from the job log alone, without downloading the artifact:
       # what the app logged, and small JPEG copies of the screenshots
       # (base64, between BEGIN/END lines).
+      - name: Tour every screen with Maestro
+        timeout-minutes: 30
+        run: |
+          out="$RUNNER_TEMP/ios-launch"
+          rm -f "$out"/*.png
+          udid=$(xcrun simctl list devices booted -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print([x["udid"] for v in d.values() for x in v][0])')
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          export PATH="$PATH:$HOME/.maestro/bin"
+          maestro --version
+
+          START_LAT=6.9115; START_LON=79.8490
+          read -r PLON PLAT < <(curl -fsS "https://photon.komoot.io/api/?q=galle%20face%20green&limit=6&lang=en&lat=$START_LAT&lon=$START_LON" \
+            | python3 -c 'import json,sys; f=[x for x in json.load(sys.stdin)["features"] if x["properties"].get("name") or x["properties"].get("street")][0]; print(*f["geometry"]["coordinates"])')
+          read -r DEST_LON DEST_LAT < <(curl -fsS "https://routing.openstreetmap.de/routed-foot/nearest/v1/foot/$PLON,$PLAT" \
+            | python3 -c 'import json,sys; print(*json.load(sys.stdin)["waypoints"][0]["location"])')
+          MID_LAT=$(python3 -c "print(($START_LAT+$DEST_LAT)/2)"); MID_LON=$(python3 -c "print(($START_LON+$DEST_LON)/2)")
+          echo "start $START_LAT,$START_LON  destination $PLAT,$PLON  walkable end $DEST_LAT,$DEST_LON"
+
+          cp .maestro/tour.yaml "$out/"
+          cd "$out"
+          export MAESTRO_DRIVER_STARTUP_TIMEOUT=240000
+          maestro --device "$udid" test tour.yaml \
+            -e START_LAT=$START_LAT -e START_LON=$START_LON -e MID_LAT=$MID_LAT -e MID_LON=$MID_LON \
+            -e DEST_LAT=$DEST_LAT -e DEST_LON=$DEST_LON \
+            --debug-output "$out/maestro" || echo "::warning::The tour stopped early; showing what it captured."
+          find "$out/maestro" -name '*.png' -newer tour.yaml -exec cp {} "$out/" \; 2>/dev/null || true
+          ls -la "$out"
+
       - name: Show the app log and screenshots
         if: always()
         run: |

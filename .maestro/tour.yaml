@@ -1,0 +1,119 @@
+# A walk through every screen, with a screenshot of each.
+# Needs START_LAT/START_LON (where you stand) and DEST_LAT/DEST_LON (the
+# walking end of the destination, from OSRM's nearest service).
+appId: com.anonymous.rondhe
+---
+- setLocation:
+    latitude: ${START_LAT}
+    longitude: ${START_LON}
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "find the way"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 01-home
+
+# Search
+- tapOn: "where to?"
+- inputText: "galle face green"
+- extendedWaitUntil:
+    visible:
+      text: "(?i).*galle face.*"
+      below: "where to?"
+    timeout: 30000
+- takeScreenshot: 02-search
+- tapOn:
+    text: "(?i).*galle face.*"
+    below: "where to?"
+
+# Route preview
+- extendedWaitUntil:
+    visible: "start wandering"
+    timeout: 90000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 03-preview
+- tapOn: "a lot"
+- extendedWaitUntil:
+    visible: "start wandering"
+    timeout: 90000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 04-preview-a-lot
+
+# Walk
+- tapOn: "start wandering"
+- extendedWaitUntil:
+    visible: "end walk"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 05-walk
+- setLocation:
+    latitude: ${MID_LAT}
+    longitude: ${MID_LON}
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 06-walk-moving
+- setLocation:
+    latitude: ${DEST_LAT}
+    longitude: ${DEST_LON}
+- extendedWaitUntil:
+    visible: "done"
+    timeout: 30000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 07-arrived
+- tapOn:
+    text: "done"
+    optional: true
+- tapOn:
+    text: "end walk"
+    optional: true
+- tapOn:
+    text: "(?i)stop|end|yes"
+    optional: true
+
+# Suggest a place
+- setLocation:
+    latitude: ${START_LAT}
+    longitude: ${START_LON}
+- extendedWaitUntil:
+    visible: "suggest a place"
+    timeout: 30000
+- tapOn: "suggest a place"
+- extendedWaitUntil:
+    visible: "what is it?"
+    timeout: 15000
+- takeScreenshot: 08-suggest-what
+- tapOn: "the blue door on 5th lane"
+- inputText: "the tiled platform at kollupitiya station"
+- takeScreenshot: 09-suggest-what-typed
+- tapOn: "next"
+- extendedWaitUntil:
+    visible: "start typing…"
+    timeout: 15000
+- tapOn: "start typing…"
+- inputText: "the tiles were laid by hand in 1914 and nobody looks down"
+- hideKeyboard
+- tapOn: "hidden"
+- takeScreenshot: 10-suggest-why
+- tapOn: "next"
+- extendedWaitUntil:
+    visible: "where is it?"
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 11-suggest-where
+- tapOn: "next"
+- extendedWaitUntil:
+    visible: "add a photo?"
+    timeout: 15000
+- takeScreenshot: 12-suggest-photo
+- tapOn: "skip"
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 13-suggest-thanks
