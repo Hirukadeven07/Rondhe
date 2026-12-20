@@ -28,6 +28,7 @@ import Icon from '@/components/Icon';
 import InkButton from '@/components/InkButton';
 import SuggestThanks from '@/components/SuggestThanks';
 import { useCurrentLocation } from '@/hooks/useCurrentLocation';
+import { useKeyboardOverlap } from '@/hooks/useKeyboardOverlap';
 import { useKeyboardShown } from '@/hooks/useKeyboardShown';
 import { regionAround } from '@/lib/core';
 import { FALLBACK_REGION, type Coordinate } from '@/lib/geo';
@@ -49,6 +50,10 @@ export default function SuggestScreen() {
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   const keyboardShown = useKeyboardShown();
+  // On iOS this screen is a sheet that starts below the top of the screen,
+  // which KeyboardAvoidingView cannot see, so the keyboard covered "next".
+  // The sheet reaches the bottom, so iOS leaves room for the whole keyboard.
+  const keyboardRoom = useKeyboardOverlap();
   const location = useCurrentLocation();
   const map = useRef<MapView>(null);
   const whatInput = useRef<TextInputInstance>(null);
@@ -421,71 +426,74 @@ export default function SuggestScreen() {
   ];
 
   return (
-    <KeyboardAvoidingView style={styles.screen} behavior="padding">
-      <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
-        <Pressable
-          style={styles.close}
-          onPress={() => router.back()}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel="cancel"
-        >
-          <Icon name="close" size={16} strokeWidth={2.4} />
-        </Pressable>
-        <View style={styles.progress} accessible accessibilityLabel={`question ${step + 1} of ${SUGGEST_STEPS.length}`}>
-          {SUGGEST_STEPS.map((name, i) => (
-            <View
-              key={name}
-              style={[styles.segment, { backgroundColor: i < step ? colors.ink : i === step ? WORDMARK_INK : colors.track }]}
-            />
-          ))}
+    <View style={styles.screen}>
+      <KeyboardAvoidingView style={styles.fill} behavior="padding" enabled={Platform.OS !== 'ios'}>
+        <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
+          <Pressable
+            style={styles.close}
+            onPress={() => router.back()}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="cancel"
+          >
+            <Icon name="close" size={16} strokeWidth={2.4} />
+          </Pressable>
+          <View style={styles.progress} accessible accessibilityLabel={`question ${step + 1} of ${SUGGEST_STEPS.length}`}>
+            {SUGGEST_STEPS.map((name, i) => (
+              <View
+                key={name}
+                style={[styles.segment, { backgroundColor: i < step ? colors.ink : i === step ? WORDMARK_INK : colors.track }]}
+              />
+            ))}
+          </View>
+          <Text style={styles.count}>
+            {step + 1} of {SUGGEST_STEPS.length}
+          </Text>
         </View>
-        <Text style={styles.count}>
-          {step + 1} of {SUGGEST_STEPS.length}
-        </Text>
-      </View>
 
-      <View style={styles.viewport} onLayout={(e) => setPageWidth(e.nativeEvent.layout.width)}>
-        <Animated.View
-          style={[
-            styles.track,
-            { width: pageWidth * pages.length, transform: [{ translateX: Animated.multiply(anim.slide, -pageWidth) }] },
-          ]}
-        >
-          {pages.map(({ key, page }, i) => (
-            <View
-              key={key}
-              style={[styles.pageWrap, { width: pageWidth, pointerEvents: i === step ? 'auto' : 'none' }]}
-              aria-hidden={i !== step}
-            >
-              {page}
-            </View>
-          ))}
-        </Animated.View>
-      </View>
+        <View style={styles.viewport} onLayout={(e) => setPageWidth(e.nativeEvent.layout.width)}>
+          <Animated.View
+            style={[
+              styles.track,
+              { width: pageWidth * pages.length, transform: [{ translateX: Animated.multiply(anim.slide, -pageWidth) }] },
+            ]}
+          >
+            {pages.map(({ key, page }, i) => (
+              <View
+                key={key}
+                style={[styles.pageWrap, { width: pageWidth, pointerEvents: i === step ? 'auto' : 'none' }]}
+                aria-hidden={i !== step}
+              >
+                {page}
+              </View>
+            ))}
+          </Animated.View>
+        </View>
 
-      <View style={[styles.bottom, { paddingBottom: keyboardShown ? 12 : Math.max(insets.bottom, 16) + 8 }]}>
-        <Pressable
-          onPress={() => goTo(step - 1)}
-          disabled={step === 0}
-          hitSlop={10}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: step === 0 }}
-          style={[styles.backButton, step === 0 && styles.backDisabled]}
-        >
-          <Text style={styles.back}>back</Text>
-        </Pressable>
-        <InkButton
-          label={nextLabel}
-          icon={nextIcon}
-          iconAfter={!last}
-          onPress={() => (last ? send(true) : goTo(step + 1))}
-          disabled={!ready || sending}
-          style={styles.next}
-          accessibilityHint={last ? 'saves the place so walks can pass it' : undefined}
-        />
-      </View>
-    </KeyboardAvoidingView>
+        <View style={[styles.bottom, { paddingBottom: keyboardShown ? 12 : Math.max(insets.bottom, 16) + 8 }]}>
+          <Pressable
+            onPress={() => goTo(step - 1)}
+            disabled={step === 0}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: step === 0 }}
+            style={[styles.backButton, step === 0 && styles.backDisabled]}
+          >
+            <Text style={styles.back}>back</Text>
+          </Pressable>
+          <InkButton
+            label={nextLabel}
+            icon={nextIcon}
+            iconAfter={!last}
+            onPress={() => (last ? send(true) : goTo(step + 1))}
+            disabled={!ready || sending}
+            style={styles.next}
+            accessibilityHint={last ? 'saves the place so walks can pass it' : undefined}
+          />
+        </View>
+        <View style={{ height: keyboardRoom }} />
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -522,6 +530,7 @@ const buttonShadow = '0px 2px 8px rgba(0, 0, 0, 0.12)';
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.paper },
+  fill: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingBottom: 26 },
   close: {
     width: 36,
