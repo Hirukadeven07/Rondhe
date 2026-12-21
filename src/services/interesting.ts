@@ -5,7 +5,7 @@
 import { distanceMeters, type Coordinate } from '@/lib/geo';
 import { MIN_DETOUR_METERS } from '@/lib/wander';
 
-import { fetchJson, OVERPASS_URL } from './endpoints';
+import { fetchJson, OVERPASS_URL, ServiceError, wait } from './endpoints';
 
 export type PlaceKind = 'history' | 'art' | 'view' | 'park' | 'water' | 'worship' | 'market' | 'curious' | 'yours';
 
@@ -130,18 +130,44 @@ function overpassQuery({ south, west, north, east }: Bounds) {
 out center tags 400;`;
 }
 
-/** Interesting places inside `bounds`. */
-export async function findInterestingPlaces(bounds: Bounds, signal?: AbortSignal): Promise<InterestingPlace[]> {
-  const json = await fetchJson(
-    'nice things',
-    OVERPASS_URL,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: `data=${encodeURIComponent(overpassQuery(bounds))}`,
-      signal,
-    },
-    30000,
-  );
-  return parseOverpass(json);
+/** Statuses Overpass answers with when it is busy: worth one more try. */
+const BUSY = [429, 502, 503, 504];
+
+/**
+ * Overpass answers 200 even when its own query timed out or ran out of
+ * memory, with a remark saying so and the places it found so far, perhaps
+ * none. With none, that is a failure, not an empty map.
+ */
+export function overpassFailure(json: unknown): string | null {
+  const { remark, elements } = (json ?? {}) as { remark?: unknown; elements?: unknown };
+  if (typeof remark !== 'string' || !/runtime error|timed out|out of memory/i.test(remark)) return null;
+  return Array.isArray(elements) && elements.length > 0 ? null : remark;
+}
+
+/** Interesting places inside `bounds`. Tries once more after `retryAfterMs` if Overpass is busy. */
+export async function findInterestingPlaces(bounds: Bounds, signal?: AbortSignal, retryAfterMs = 2000): Promise<InterestingPlace[]> {
+  const ask = async () => {
+    const json = await fetchJson(
+      'nice things',
+      OVERPASS_URL,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: `data=${encodeURIComponent(overpassQuery(bounds))}`,
+        signal,
+      },
+      30000,
+    );
+    const failure = overpassFailure(json);
+    if (failure) throw new ServiceError('nice things', failure, 504);
+    return parseOverpass(json);
+  };
+  try {
+    return await ask();
+  } catch (error) {
+    const busy = error instanceof ServiceError && error.status !== undefined && BUSY.includes(error.status);
+    if (!busy || signal?.aborted) throw error;
+    await wait(retryAfterMs, signal);
+    return ask();
+  }
 }

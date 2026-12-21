@@ -17,29 +17,60 @@ export class ServiceError extends Error {
   constructor(
     readonly service: string,
     message: string,
+    /** The HTTP status, when the service answered with an error. */
+    readonly status?: number,
   ) {
     super(`${service}: ${message}`);
   }
 }
 
+/**
+ * Fetches JSON, giving up after `timeoutMs` or when `init.signal` aborts,
+ * whichever comes first: the timeout holds even when the caller passes its
+ * own signal to cancel with.
+ */
 export async function fetchJson(service: string, url: string, init: RequestInit = {}, timeoutMs = 20000): Promise<unknown> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+  const outer = init.signal;
+  const cancel = () => controller.abort();
+  if (outer?.aborted) controller.abort();
+  else outer?.addEventListener('abort', cancel);
   try {
     const response = await fetch(url, {
       ...init,
-      signal: init.signal ?? controller.signal,
+      signal: controller.signal,
       headers: { Accept: 'application/json', 'User-Agent': USER_AGENT, ...init.headers },
     });
-    if (!response.ok) throw new ServiceError(service, `HTTP ${response.status}`);
+    if (!response.ok) throw new ServiceError(service, `HTTP ${response.status}`, response.status);
     return await response.json();
   } catch (error) {
     if (error instanceof ServiceError) throw error;
-    if (error instanceof Error && error.name === 'AbortError') {
-      throw new ServiceError(service, init.signal?.aborted ? 'cancelled' : 'timed out');
-    }
+    if (controller.signal.aborted) throw new ServiceError(service, timedOut ? 'timed out' : 'cancelled');
     throw new ServiceError(service, error instanceof Error ? error.message : String(error));
   } finally {
     clearTimeout(timer);
+    outer?.removeEventListener('abort', cancel);
   }
+}
+
+/** Resolves after `ms`, or rejects at once if `signal` aborts first. */
+export function wait(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(new ServiceError('wait', 'cancelled'));
+    const done = () => {
+      signal?.removeEventListener('abort', stop);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    function stop() {
+      clearTimeout(timer);
+      reject(new ServiceError('wait', 'cancelled'));
+    }
+    signal?.addEventListener('abort', stop, { once: true });
+  });
 }

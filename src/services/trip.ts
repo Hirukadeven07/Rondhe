@@ -36,23 +36,30 @@ export function dedupePlaces(places: InterestingPlace[]): InterestingPlace[] {
   return kept;
 }
 
+export type Candidates = {
+  places: InterestingPlace[];
+  /** False when the map search failed, so only your own suggestions are in. */
+  complete: boolean;
+};
+
 /**
  * Everything worth a detour between start and end, for any level: your own
  * suggestions plus what OpenStreetMap knows. Suggestions still come back if
- * the map search fails.
+ * the map search fails, marked incomplete so the caller can say so and try
+ * again later.
  */
-export async function findCandidates(start: Coordinate, end: Coordinate, signal?: AbortSignal): Promise<InterestingPlace[]> {
+export async function findCandidates(start: Coordinate, end: Coordinate, signal?: AbortSignal): Promise<Candidates> {
   const bounds = boundsAround(start, end, searchMargin(start, end));
   const [found, yours] = await Promise.all([
     findInterestingPlaces(bounds, signal).catch((error) => {
       if (signal?.aborted) throw error;
       console.warn(error);
-      return [];
+      return null;
     }),
     loadSuggestions().then((all) => all.map(suggestionToPlace).filter((p) => inBounds(p, bounds))),
   ]);
   // The planner sorts by weight, so cap the pool to keep it quick.
-  return dedupePlaces([...yours, ...found]).slice(0, 300);
+  return { places: dedupePlaces([...yours, ...(found ?? [])]).slice(0, 300), complete: found !== null };
 }
 
 type PlanInput = {
