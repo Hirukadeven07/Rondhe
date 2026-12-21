@@ -37,7 +37,10 @@ Rondhe is an Expo app. Expo changes every SDK, so don't trust memory for any Exp
 - Add packages with `npx expo install <package>`, never `npm install <package>`.
 - Configure native behaviour in `app.json`, `app.config.ts` or config plugins. `ios/` and `android/` are generated; never create or edit them.
 - A library with native code won't run in Expo Go. Say so in your yield message when you add one.
-- Keep app code in `src/` (screens in `src/screens/`). Brand assets live in `brand/`; don't touch them unless the task is about branding.
+- Follow the layout in `AGENTS.md`: screens in `src/app/` (Expo Router), I/O in `src/services/`, pure logic in `src/lib/`, lettering and icons in `src/brand/` and `src/components/`.
+- Logic that has a Rust twin (anything reached through `src/lib/core.ts`) changes fixture-first: add the case to `fixtures/`, then change both the Rust code in `rust/` and the TypeScript twin in `src/lib/`. App code imports `src/lib/core.ts`, never `modules/rondhe-core` directly.
+- Keep `rondhe-ffi` status codes in step across Rust, `include/rondhe_ffi.h` and the native modules.
+- Network services are free OpenStreetMap endpoints listed in `src/services/endpoints.ts`. Respect their fair-use limits; don't add new endpoints elsewhere.
 - `README.md` is the Rondhe banner only. Don't add sections to it.
 - Secrets (like `GOOGLE_MAPS_ANDROID_API_KEY`) come from `.env`, which is gitignored. Document new variables in `.env.example`; never commit real values.
 
@@ -49,12 +52,13 @@ Run these inside the worktree and fix every failure before committing:
 
 | Check | Command | When |
 |-------|---------|------|
-| Types | `npx tsc --noEmit` | Always |
-| Lint | `npx expo lint` | Only if an ESLint config exists. Don't add one just to pass this. |
+| Lint, types, tests | `npm run check` | Always (the same as the CI job) |
+| Rust | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo test --workspace --locked` (run in `rust/`) | When `rust/` or `fixtures/` changed |
+| Native ABI | `rust/scripts/test-native-abi.sh` | When `rondhe-ffi` or its header changed |
 | Dependencies | `npx expo-doctor` | When `package.json` or app config changed |
 | Bundle | `npx expo export --platform android --output-dir <temp dir outside the repo>` | When imports, dependencies or config changed |
 
-There is no test suite yet. If you add logic that isn't UI wiring, add a test only if the task asks for one.
+Add or update Jest tests (`__tests__/` next to the code) for any change to `src/lib/`, `src/services/`, `src/hooks/` or `src/brand/`. If a Rust tool is missing on this machine, say which check you skipped in the yield message; CI runs it.
 
 You can't open the app on a device from here. In the yield message, say what still needs checking by hand (for example "check the permission prompt on iOS").
 
