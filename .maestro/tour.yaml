@@ -17,6 +17,8 @@ appId: com.anonymous.rondhe
 
 # Search
 - tapOn: "where to?"
+- waitForAnimationToEnd:
+    timeout: 3000
 - inputText: "galle face green"
 - extendedWaitUntil:
     visible:
