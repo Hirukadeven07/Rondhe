@@ -54,6 +54,7 @@ If nothing is actionable, still write `{"orders": []}` so the loop knows schedul
 - **Timebox failures.** If an item failed twice in `recent_history`, don't schedule it again; add its id to `action_needed` instead.
 - **Merge conflicts need a human.** After a `merge.conflict` event for an order, don't reschedule it; list it in `action_needed`.
 - **Routing.** Omit `with` and `model` to use `routing.defaults`. Set them only when a stage clearly needs something else.
+- **Prompts say what, not how.** A stage `prompt` describes the task and what done looks like. Leave process to the stage's skill: no commit message style, verification commands, branching or merge steps. The execute skill owns those, and a prompt that restates them can contradict it.
 - **Runtime.** Set `"runtime": "process"` on every stage.
 - **Rationale.** Every order's `rationale` names the rule above that placed it.
 - **No `status` or `skill` fields.** The loop sets them.
