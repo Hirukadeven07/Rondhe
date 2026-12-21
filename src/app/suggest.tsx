@@ -12,6 +12,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -247,7 +248,7 @@ export default function SuggestScreen() {
     {
       key: 'what',
       page: (
-        <Page title="what is it?" hint="a name someone would recognise.">
+        <Page title="what is it?" hint="a name someone would recognise." scroll>
           <TextInput
             ref={whatInput}
             style={styles.whatInput}
@@ -269,6 +270,7 @@ export default function SuggestScreen() {
       key: 'why',
       page: (
         <Page
+          scroll
           title={'why is it\ninteresting?'}
           hint={'the important bit. not "a nice building" but "the windows are blacked out because it\'s a subway vent."'}
         >
@@ -497,15 +499,37 @@ export default function SuggestScreen() {
   );
 }
 
-function Page({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
-  return (
-    <View style={styles.page}>
+function Page({ title, hint, scroll, children }: { title: string; hint: string; scroll?: boolean; children: ReactNode }) {
+  const heading = (
+    <>
       <Text style={styles.title} accessibilityRole="header">
         {title}
       </Text>
       <Text style={styles.hint}>{hint}</Text>
+    </>
+  );
+  if (!scroll) {
+    return (
+      <View style={[styles.page, styles.pagePadding]}>
+        {heading}
+        {children}
+      </View>
+    );
+  }
+  // A page of text fields scrolls, so what is below a field can be reached
+  // while the keyboard is up, and a drag puts the keyboard away.
+  return (
+    <ScrollView
+      style={styles.page}
+      contentContainerStyle={[styles.pagePadding, styles.pageScroll]}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+      showsVerticalScrollIndicator={false}
+      alwaysBounceVertical={false}
+    >
+      {heading}
       {children}
-    </View>
+    </ScrollView>
   );
 }
 
@@ -548,7 +572,9 @@ const styles = StyleSheet.create({
   viewport: { flex: 1, overflow: 'hidden' },
   track: { flex: 1, flexDirection: 'row' },
   pageWrap: { flex: 1 },
-  page: { flex: 1, paddingHorizontal: 20 },
+  page: { flex: 1 },
+  pagePadding: { paddingHorizontal: 20 },
+  pageScroll: { paddingBottom: 16 },
   title: { fontSize: 34, lineHeight: 37, fontWeight: '600', letterSpacing: -0.8, color: colors.ink, marginBottom: 12 },
   hint: { fontSize: 15, lineHeight: 21, color: colors.muted, marginBottom: 24 },
 
