@@ -45,3 +45,10 @@ yarn-error.*
 /rust/target/
 /modules/*/android/build/
 /modules/*/android/.cxx/
+
+# Noodle runtime state
+.noodle/
+
+# Obsidian
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
