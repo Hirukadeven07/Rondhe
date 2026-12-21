@@ -33,13 +33,14 @@ import { setTrip } from '@/state/trip';
 import { colors, paperAt, WALKING_SPEED } from '@/theme';
 
 /** The outcome of one planning request, tagged with what was asked. */
-type PlanResult = { key: string; trip: Trip } | { key: string; error: string };
+type PlanResult = { key: string; trip: Trip; lookupFailed: boolean } | { key: string; error: string };
 
-const tripSummary = (trip: Trip) => {
+const tripSummary = (trip: Trip, lookupFailed: boolean) => {
   const time = formatDuration(trip.route.distance / WALKING_SPEED);
-  return trip.stops.length === 0
-    ? `nothing nice on the way. straight there, ${time.value} ${time.unit}.`
-    : `${formatDistance(trip.route.distance)} · ${time.value} ${time.unit} in all`;
+  if (trip.stops.length > 0) return `${formatDistance(trip.route.distance)} · ${time.value} ${time.unit} in all`;
+  return lookupFailed
+    ? `couldn't look for nice things just now. straight there, ${time.value} ${time.unit}. tap to look again.`
+    : `nothing nice on the way. straight there, ${time.value} ${time.unit}.`;
 };
 
 export default function PlanScreen() {
@@ -74,7 +75,7 @@ export default function PlanScreen() {
       : result?.key !== planKey
         ? ({ status: 'finding' } as const)
         : 'trip' in result
-          ? ({ status: 'ready', trip: result.trip } as const)
+          ? ({ status: 'ready', trip: result.trip, lookupFailed: result.lookupFailed } as const)
           : ({ status: 'failed', message: result.error } as const);
 
   // Centre on the walker once we know where they are and the map can move.
@@ -111,13 +112,19 @@ export default function PlanScreen() {
     map.current?.fitToCoordinates([start, destination], { edgePadding: padding, animated: true });
 
     (async () => {
+      // A failed map search is not kept, so another level or a tap tries again.
       const placesKey = `${start.latitude},${start.longitude}|${destination.latitude},${destination.longitude}`;
-      if (candidates.current?.key !== placesKey) {
-        candidates.current = { key: placesKey, places: await findCandidates(start, destination, signal) };
+      let places = candidates.current?.key === placesKey ? candidates.current.places : null;
+      let lookupFailed = false;
+      if (!places) {
+        const found = await findCandidates(start, destination, signal);
+        places = found.places;
+        lookupFailed = !found.complete;
+        candidates.current = found.complete ? { key: placesKey, places } : null;
       }
-      const trip = await planTrip({ start, destination, level, candidates: candidates.current.places, signal });
+      const trip = await planTrip({ start, destination, level, candidates: places, signal });
       if (signal.aborted) return;
-      setResult({ key: planKey, trip });
+      setResult({ key: planKey, trip, lookupFailed });
       map.current?.fitToCoordinates(trip.route.line, { edgePadding: padding, animated: true });
     })().catch((error: unknown) => {
       if (signal.aborted) return;
@@ -169,16 +176,17 @@ export default function PlanScreen() {
 
   const showResults = results.length > 0;
   const trip = plan.status === 'ready' ? plan.trip : null;
+  const lookupFailed = plan.status === 'ready' && plan.lookupFailed && plan.trip.stops.length === 0;
 
   let status: string | null = null;
   if (location.status === 'denied') status = 'rondhe needs your location to plan a walk. tap to allow it.';
   else if (plan.status === 'finding') status = 'finding nice things...';
   else if (plan.status === 'failed') status = plan.message;
-  else if (trip) status = tripSummary(trip);
+  else if (trip) status = tripSummary(trip, lookupFailed);
 
   const onStatusPress = () => {
     if (location.status === 'denied') Linking.openSettings();
-    else if (plan.status === 'failed') setAttempt((n) => n + 1);
+    else if (plan.status === 'failed' || lookupFailed) setAttempt((n) => n + 1);
   };
 
   return (
@@ -319,11 +327,11 @@ export default function PlanScreen() {
           <WanderToggle
             value={level}
             onChange={setLevel}
-            detail={wanderDetail(level, trip ? { minutes: wanderMinutes(trip), stops: trip.stops.length } : undefined)}
+            detail={wanderDetail(level, trip && !lookupFailed ? { minutes: wanderMinutes(trip), stops: trip.stops.length } : undefined)}
           />
 
           {status && (
-            <Pressable onPress={onStatusPress} disabled={location.status !== 'denied' && plan.status !== 'failed'}>
+            <Pressable onPress={onStatusPress} disabled={location.status !== 'denied' && plan.status !== 'failed' && !lookupFailed}>
               <Text style={styles.status} numberOfLines={2}>
                 {status}
               </Text>
