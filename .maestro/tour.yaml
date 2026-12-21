@@ -107,12 +107,19 @@ appId: com.anonymous.rondhe
     timeout: 8000
 - inputText: "the tiles were laid by hand in 1914 and nobody looks down"
 - takeScreenshot: 10-suggest-why
-- scrollUntilVisible:
-    element: "hidden"
-    direction: DOWN
-    timeout: 10000
-- tapOn: "hidden"
-- takeScreenshot: 10b-suggest-why-trait
+- swipe:
+    start: "50%, 50%"
+    end: "50%, 26%"
+    duration: 600
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 10b-suggest-why-scrolled
+- tapOn:
+    text: "hidden"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 10c-suggest-why-trait
 - tapOn: "next"
 - extendedWaitUntil:
     visible: "where is it?"
