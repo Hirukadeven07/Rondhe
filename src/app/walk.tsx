@@ -68,9 +68,16 @@ function Walk({ trip }: { trip: Trip }) {
   const segmentHint = useRef(0);
   const offRouteFixes = useRef(0);
   const reroutingNow = useRef(false);
+  const walking = useRef(true);
   useEffect(() => {
     latestTrip.current = trip;
   }, [trip]);
+  useEffect(() => {
+    walking.current = true;
+    return () => {
+      walking.current = false;
+    };
+  }, []);
 
   // Off the line for a while: plan again from here, through the stops still ahead.
   const reroute = useCallback((position: Coordinate, nextStop: number | null) => {
@@ -80,6 +87,8 @@ function Walk({ trip }: { trip: Trip }) {
     const ahead = nextStop === null ? [] : current.stops.slice(nextStop);
     fetchWalkingRoute([position, ...ahead, current.destination])
       .then((route) => {
+        // The walk may have ended while the new way was being found.
+        if (!walking.current) return;
         const next = { ...current, stops: ahead, route };
         latestTrip.current = next;
         segmentHint.current = 0;
@@ -110,26 +119,29 @@ function Walk({ trip }: { trip: Trip }) {
     [reroute],
   );
 
-  // Watch the location and the compass while walking.
+  // Watch the location and the compass while walking. Each watch is kept
+  // as soon as it starts, so one failing (a phone with no compass) cannot
+  // leave the other running after the walk.
   useEffect(() => {
     const subscriptions: Location.LocationSubscription[] = [];
     let cancelled = false;
-    (async () => {
-      const watch = await Location.watchPositionAsync(
-        { accuracy: Location.Accuracy.BestForNavigation, distanceInterval: 3, timeInterval: 2000 },
-        ({ coords }) => onPosition({ latitude: coords.latitude, longitude: coords.longitude }),
-      );
-      const compass = await Location.watchHeadingAsync((h) => {
-        const next = h.trueHeading >= 0 ? h.trueHeading : h.magHeading;
-        setHeading((previous) => (Math.abs(next - previous) > 4 ? next : previous));
-      });
-      if (cancelled) {
-        watch.remove();
-        compass.remove();
-      } else {
-        subscriptions.push(watch, compass);
-      }
-    })().catch((error) => console.warn(error));
+    const keep = (subscription: Location.LocationSubscription) => {
+      if (cancelled) subscription.remove();
+      else subscriptions.push(subscription);
+    };
+    Location.watchPositionAsync(
+      { accuracy: Location.Accuracy.BestForNavigation, distanceInterval: 3, timeInterval: 2000 },
+      ({ coords }) => onPosition({ latitude: coords.latitude, longitude: coords.longitude }),
+    )
+      .then(keep)
+      .catch((error) => console.warn(error));
+    // The compass only turns the map; walking works without it.
+    Location.watchHeadingAsync((h) => {
+      const next = h.trueHeading >= 0 ? h.trueHeading : h.magHeading;
+      setHeading((previous) => (Math.abs(next - previous) > 4 ? next : previous));
+    })
+      .then(keep)
+      .catch((error) => console.warn(error));
     const clock = setInterval(() => setNow(new Date()), 30_000);
     return () => {
       cancelled = true;
